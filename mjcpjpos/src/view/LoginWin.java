@@ -75,7 +75,7 @@ public class LoginWin extends JFrame {
                 if ("ADMIN".equals(staff.getRole())) {
                     new AdminWin(ob, on, sm, stm, cb).setVisible(true);
                 } else {
-                    new StaffPosWin(ob, on, sm, stm, staff).setVisible(true);
+                    new StaffPosWin(ob, on, sm, stm, cb, staff).setVisible(true);
                 }
             } else {
                 JOptionPane.showMessageDialog(this, "사원번호 또는 비밀번호가 일치하지 않습니다.");

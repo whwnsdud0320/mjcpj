@@ -45,4 +45,19 @@ public class StockManager {
             }
         }
     }
+
+    // 결제 취소 시 재고 되돌리기 (조준영 추가)
+    // cartMap: 메뉴 번호 → 수량. 레시피 사용량 × 수량만큼 다시 더한다.
+    public synchronized void restoreStock(Connection conn, Map<Integer, Integer> cartMap) throws SQLException {
+        String sql = "UPDATE STOCK S JOIN RECIPE R ON S.STOCK_ID = R.STOCK_ID "
+                   + "SET S.QUANTITY = S.QUANTITY + R.USE_AMOUNT * ?, S.LAST_UPDATE = NOW() "
+                   + "WHERE R.MENU_ID = ?";
+        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            for (Map.Entry<Integer, Integer> entry : cartMap.entrySet()) {
+                pstmt.setInt(1, entry.getValue());
+                pstmt.setInt(2, entry.getKey());
+                pstmt.executeUpdate();
+            }
+        }
+    }
 }
