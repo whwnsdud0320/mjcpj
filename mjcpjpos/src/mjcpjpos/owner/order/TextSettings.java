@@ -30,5 +30,13 @@ public class TextSettings {
 	
 	public String t15 () { String s ="취소"; return s;}
 	public String t16 () { String s = "저장"; return s;}
+	public String t17 () { String s = "비우기"; return s;}
+	public String t18 () { String s = "추가"; return s;}
+	
+	public String t19 () { String s = "물품명: "; return s;}
+	public String t20 () { String s = "개수: "; return s;}
+	public String t21 () { String s = "단위"; return s;}
+	public String t22 () { String s = "메뉴명 입력"; return s;}
+	public String t23 () { String s = "물품 제거"; return s;}
 	
 }

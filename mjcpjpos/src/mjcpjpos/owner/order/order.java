@@ -3,9 +3,15 @@ package mjcpjpos.owner.order;
 import java.awt.BorderLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.util.ArrayList;
+import java.util.List;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.GridBagConstraints;
 import java.awt.GridLayout;
+import java.awt.Insets;
+import java.awt.TextField;
 
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -16,6 +22,7 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
+import javax.swing.JTextField;
 
 class GirdeLayoutUp extends JPanel {
 	GirdeLayoutUp() {
@@ -150,7 +157,7 @@ class GirdeLayoutSouth extends JPanel implements ActionListener {
 		String s = ae.getActionCommand();
 		
 		if (s.equals(ts.t8())) {
-			MessageDialog md = new MessageDialog(null, ts.t8(), true, ts.t8());
+			PopUp md = new PopUp(null, ts.t8(), true, ts.t8());
 			md.setVisible(true);
 			
 		} else if (s.equals(ts.t9())) {
@@ -206,57 +213,6 @@ class GrideLayoutCenter extends JPanel {
     }
 }
 
-class MessageDialog extends JDialog implements ActionListener {
-	TextSettings ts = new TextSettings();
-	ColorSettings cs = new ColorSettings();
-	// ID 중복 체크를 위한 다이어로그 창 클래스
-	MessageDialog(JFrame parent, String title, boolean mode, String msg) { 
-		super(parent, title, mode); // JDialog(parent, title, mode); 생성자 호출
-		
-		setLayout(new GridLayout());
-		setBackground(cs.getBeige());
-		
-		JFrame f1 = new JFrame();
-		f1.setLayout(new FlowLayout());
-		
-		JTabbedPane tbp = new JTabbedPane();
-		
-		add(tbp, BorderLayout.CENTER);
-		add(f1, BorderLayout.SOUTH);
-		
-		JLabel l1 = new JLabel();
-		JLabel l2 = new JLabel();
-		JLabel l3 = new JLabel();
-		JLabel l4 = new JLabel();
-		
-		l1.setText(ts.t8());
-		tbp.addTab(ts.t8(), l1);
-		
-		l2.setText(ts.t9());
-		tbp.addTab(ts.t9(), l2);
-		
-		l3.setText(ts.t10());
-		tbp.addTab(ts.t10(), l3);
-		
-		l4.setText(ts.t11());
-		tbp.addTab(ts.t10(), l4);
-
-		add(tbp);
-		
-		JButton b1 = new JButton();
-		JButton b2 = new JButton();
-		
-		b1.setText(ts.t15());
-		b2.setText(ts.t16());
-		// 컴포넌트를 배치하고 다이어로그 박스의 초기 크기를 설정
-		pack();
-	}
-	
-	public void actionPerformed(ActionEvent ae) { // ID중복체크 창의 AE
-		dispose(); // ok 버튼 클릭하면 창닫기
-	}
-	
-}
 public class order extends JPanel {
     public order() {
     	ColorSettings cs = new ColorSettings();
