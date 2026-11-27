@@ -15,27 +15,44 @@ import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
+import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
 
-class PopUp extends JDialog implements ActionListener {
+public class PopUp extends JDialog implements ActionListener {
+	private static final String AUTO_REGISTER_CMD = "AUTO_REGISTER_LOW_STOCK";
+	private static final String MANUAL_REGISTER_CMD = "MANUAL_REGISTER_SUPPLY";
+
 	JPanel p2 = new JPanel();
 	JPanel p3 = new JPanel();
 	List<JTextField> recipeFields = new ArrayList<>();
 	ArrayList<JRadioButton> radioList = new ArrayList<>();
 
-	// 물품 재고 설정 배열 3개 정의 0번쨰 기준으로 같음
+	// 물품 재고 설정 배열 3개 정의 0번쨰 기준으로 같음 (p2 장바구니/삭제 목록 및 저장 대상)
 	List<String> food = new ArrayList<>();
 	List<Integer> count = new ArrayList<>();
 	List<String> g = new ArrayList<>();
-	
+
+	// 저장 버튼 클릭 시 확정된 배열 스냅샷 보관용
+	private static List<String> savedFood = new ArrayList<>();
+	private static List<Integer> savedCount = new ArrayList<>();
+	private static List<String> savedG = new ArrayList<>();
+
 	TextSettings ts = new TextSettings();
 	ColorSettings cs = new ColorSettings();
+	supplylogic supplyl = new supplylogic();
+
 	JTextField f1 = new JTextField(15);
 	JTextField f2 = new JTextField(15);
 	JTextField f3 = new JTextField(15);
+
+	// 물품등록 탭 수동 등록 버튼 및 자동 발주용 입력/버튼
+	JButton registerBtn = new JButton("등록");
+	JTextField extraPercentField = new JTextField(5);
+	JButton autoRegisterBtn = new JButton("자동 등록");
 
 	// ID 중복 체크를 위한 다이어로그 창 클래스
 	PopUp(JFrame parent, String title, boolean mode, String msg) {
@@ -57,7 +74,7 @@ class PopUp extends JDialog implements ActionListener {
 		tbp.addTab(ts.t10(), p3);
 		tbp.addTab(ts.t11(), p4);
 
-		add(tbp, BorderLayout.CENTER); // 중복 add(tbp) 제거
+		add(tbp, BorderLayout.CENTER);
 
 		JButton b1 = new JButton();
 		JButton b2 = new JButton();
@@ -92,62 +109,227 @@ class PopUp extends JDialog implements ActionListener {
 		p1.add(l3);
 		p1.add(f3);
 
+		// 수동 등록 버튼 (입력값 추가 후 입력필드 초기화)
+		registerBtn.setActionCommand(MANUAL_REGISTER_CMD);
+		registerBtn.addActionListener(this);
+		p1.add(registerBtn);
+
+		// 자동 등록 영역 (최저치에서 몇 % 더 발주할지 입력 + 자동 등록 버튼)
+		extraPercentField.setText("0");
+		autoRegisterBtn.setActionCommand(AUTO_REGISTER_CMD);
+		autoRegisterBtn.addActionListener(this);
+
+		p1.add(new JLabel("최저치 추가(%):"));
+		p1.add(extraPercentField);
+		p1.add(new JLabel("%"));
+		p1.add(autoRegisterBtn);
+
 		// 레시피등록 패널 (상단 중앙 정렬)
 		JLabel l4 = new JLabel(ts.t22());
 		JTextField f4 = new JTextField();
-		l4.setAlignmentX(Component.CENTER_ALIGNMENT); // 가로 중앙 정렬
+		l4.setAlignmentX(Component.CENTER_ALIGNMENT);
 		f4.setMaximumSize(new Dimension(300, 28));
 		f4.setAlignmentX(Component.CENTER_ALIGNMENT);
 		p3.add(l4);
 		p3.add(f4);
-		p3.add(Box.createVerticalStrut(5)); // 라벨과 버튼 사이 여백
+		p3.add(Box.createVerticalStrut(5));
 
 		JButton b4 = new JButton(ts.t18());
-		b4.setAlignmentX(Component.CENTER_ALIGNMENT); // 가로 중앙 정렬
+		b4.setAlignmentX(Component.CENTER_ALIGNMENT);
 		b4.addActionListener(this);
 		p3.add(b4);
 
-		p3.add(Box.createVerticalStrut(10)); // 버튼과 입력 필드 목록 사이 여백
-		
-		// 물품 장바구니 제거 패널
-		JLabel l5 = new JLabel();
-		JLabel l6 = new JLabel();
-		JLabel l7 = new JLabel();
-		
+		p3.add(Box.createVerticalStrut(10));
+
+		// 물품 장바구니 제거 패널 초기화
 		updateJpanelP2();
 	}
-	
-	private void updateJpanelP2 () {
-		p2.removeAll();      // 기존에 그려진 컴포넌트 초기화 (목록이 비었을 때도 이전 항목이 남지 않도록 항상 실행)
-		radioList.clear();   // 기존 라디오 버튼 리스트 초기화 (food/count/g 와 인덱스가 항상 같도록 매번 새로 생성)
 
-		// 목록이 비어 있으면 for문이 돌지 않고 제거 버튼만 남음 (비었을 때 별도 처리가 필요하면 여기서 처리)
-		for (int i = 0; i < food.size(); i++) {
-			// 1. 음식 이름을 중복 선택 가능한 라디오 버튼으로 생성
-			// (ButtonGroup에 넣지 않으면 중복 체크가 가능합니다)
-			JRadioButton rbFood = new JRadioButton(food.get(i));
-			radioList.add(rbFood); // 나중에 체크 여부 확인을 위해 리스트에 저장
-			p2.add(rbFood);
-
-			// 2. 수량 라벨
-			JLabel l11 = new JLabel(String.valueOf(count.get(i)));
-			p2.add(l11);
-
-			// 3. 단위/가격(g) 라벨
-			JLabel l12 = new JLabel(g.get(i));
-			p2.add(l12);
+	private void registerManualSupply() {
+		String itemName = f1.getText();
+		if (itemName == null || itemName.trim().isEmpty()) {
+			JOptionPane.showMessageDialog(this, "물품명을 입력하세요.");
+			return;
+		}
+		if (isDuplicateFood(itemName)) {
+			JOptionPane.showMessageDialog(this, "'" + itemName + "'은(는) 이미 등록된 물품입니다.");
+			return;
 		}
 
-		// 제거 버튼은 목록 맨 뒤에 항상 한 번만 추가
-		JButton b1 = new JButton();
-		b1.setText(ts.t23());
-		b1.addActionListener(this);
-		p2.add(b1);
+		int qty;
+		try {
+			qty = Integer.parseInt(f2.getText().trim());
+			if (qty <= 0) {
+				JOptionPane.showMessageDialog(this, "수량은 1 이상의 숫자를 입력하세요.");
+				return;
+			}
+		} catch (NumberFormatException ex) {
+			JOptionPane.showMessageDialog(this, "수량에는 숫자를 입력하세요.");
+			return;
+		}
 
-		p2.revalidate(); // 패널의 레이아웃(위치, 크기)을 다시 계산
-		p2.repaint();    // 변경된 내용을 화면에 다시 그림
+		String unit = f3.getText() != null ? f3.getText().trim() : "";
+
+		food.add(itemName);
+		count.add(qty);
+		g.add(unit);
+
+		updateJpanelP2();
+
+		// 등록 완료 후 입력 필드 초기화
+		f1.setText("");
+		f2.setText("");
+		f3.setText("");
+
+		System.out.println("food" + food);
+		System.out.println("count" + count);
+		System.out.println("g" + g);
 	}
-	// 초기화 클릭시 화면 자체를 다시 구성
+
+	private void saveArraysAndClose() {
+		savedFood = new ArrayList<>(food);
+		savedCount = new ArrayList<>(count);
+		savedG = new ArrayList<>(g);
+
+		System.out.println("저장된 food: " + savedFood);
+		System.out.println("저장된 count: " + savedCount);
+		System.out.println("저장된 g: " + savedG);
+
+		dispose();
+	}
+
+	public static String getSavedFood(int i) {
+//		System.out.println("getSavedFood: " + savedFood);
+		return savedFood.get(i);
+	}
+
+	public static int getSavedCount(int i) {
+//		System.out.println("getSavedCount: " + savedCount);
+		return savedCount.get(i);
+	}
+
+	public static String getSavedG(int i) {
+//		System.out.println("getSavedG: " + savedG);
+		return savedG.get(i);
+	}
+	public static int getSavedFoodCount () {
+//		System.out.println("getSavedFoodCount: " + savedFood.size());
+			return savedFood.size();
+	}
+	/**
+	 * STATUS가 "부족"인 물품을 조회하여 (DB 저장 없이) food, count, g 리스트에 추가하고 p2를 갱신
+	 * 컬럼 순서: [0] ID, [1] 재고명, [2] 보유수량, [3] 최저수량, [4] 단위, [5] 상태
+	 */
+	private void autoRegisterLowStock() {
+		double extraPercent;
+		try {
+			extraPercent = Double.parseDouble(extraPercentField.getText().trim());
+			if (extraPercent < 0) {
+				JOptionPane.showMessageDialog(this, "추가 비율(%)은 0 이상으로 입력하세요.");
+				return;
+			}
+		} catch (NumberFormatException ex) {
+			JOptionPane.showMessageDialog(this, "추가 비율(%)에 숫자를 입력하세요. (예: 20)");
+			return;
+		}
+
+		double multiplier = 1.0 + (extraPercent / 100.0);
+		int addedCount = 0;
+		int skippedCount = 0;
+
+		for (int i = 1; i <= ts.supplyCount(); i++) {
+			Object[] row = supplyl.getTableRow(i);
+			if (row == null || row.length < 6) {
+				continue;
+			}
+
+			String itemName = row[1] != null ? row[1].toString() : "";
+			double stockQty = parseDoubleSafe(row[2]);
+			double minQty = parseDoubleSafe(row[3]);
+			String unit = row[4] != null ? row[4].toString() : "";
+			String status = row[5] != null ? row[5].toString() : "";
+
+			if ("부족".equals(status) && !itemName.isEmpty()) {
+				if (isDuplicateFood(itemName)) {
+					skippedCount++;
+					continue;
+				}
+
+				int orderQty = (int) Math.ceil(minQty * multiplier);
+				if (orderQty <= 0 && stockQty < minQty) {
+					orderQty = 1;
+				}
+
+				food.add(itemName);
+				count.add(orderQty);
+				g.add(unit);
+				addedCount++;
+			}
+		}
+
+		updateJpanelP2();
+
+		if (addedCount > 0) {
+			JOptionPane.showMessageDialog(this, "부족 물품 " + addedCount + "개가 물품삭제 탭 목록에 추가되었습니다.");
+		} else {
+			JOptionPane.showMessageDialog(this, "부족한 물품이 없거나 발주 목록에 들어가있습니다.");
+		}
+	}
+
+	private double parseDoubleSafe(Object val) {
+		if (val == null) return 0.0;
+		if (val instanceof Number) return ((Number) val).doubleValue();
+		try {
+			return Double.parseDouble(val.toString().replaceAll("[^0-9.-]", ""));
+		} catch (NumberFormatException e) {
+			return 0.0;
+		}
+	}
+
+	private void updateJpanelP2() {
+		p2.removeAll();
+		p2.setLayout(new BorderLayout());
+		radioList.clear();
+
+		// 1. 상단 고정 영역: 물품제거 버튼
+		JPanel topPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+		JButton removeBtn = new JButton();
+		removeBtn.setText(ts.t23());
+		removeBtn.addActionListener(this);
+		topPanel.add(removeBtn);
+		p2.add(topPanel, BorderLayout.NORTH);
+
+		// 2. 중앙 세로 정렬 영역: 라디오 버튼 + 수량 + 단위
+		JPanel listPanel = new JPanel();
+		listPanel.setLayout(new BoxLayout(listPanel, BoxLayout.Y_AXIS));
+		listPanel.setBorder(javax.swing.BorderFactory.createEmptyBorder(8, 12, 8, 12));
+
+		for (int i = 0; i < food.size(); i++) {
+			JPanel rowPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
+			rowPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
+			rowPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+
+			JRadioButton rbFood = new JRadioButton(food.get(i));
+			radioList.add(rbFood);
+
+			JLabel qtyLabel = new JLabel(String.valueOf(count.get(i)));
+			JLabel unitLabel = new JLabel(g.get(i));
+
+			rowPanel.add(rbFood);
+			rowPanel.add(qtyLabel);
+			rowPanel.add(unitLabel);
+
+			listPanel.add(rowPanel);
+		}
+
+		JScrollPane scrollPane = new JScrollPane(listPanel);
+		scrollPane.setBorder(null);
+		p2.add(scrollPane, BorderLayout.CENTER);
+
+		p2.revalidate();
+		p2.repaint();
+	}
+
 	private void initRecipeHeader() {
 		JLabel l4 = new JLabel(ts.t22());
 		JTextField f4 = new JTextField(15);
@@ -166,81 +348,73 @@ class PopUp extends JDialog implements ActionListener {
 
 		p3.add(Box.createVerticalStrut(10));
 	}
-	
+
 	@Override
-	public void actionPerformed(ActionEvent ae) { // ID중복체크 창의 AE
+	public void actionPerformed(ActionEvent ae) {
 		String s = ae.getActionCommand();
-//		 취소 버튼 이벤트 트리거
-		if (s.equals(ts.t15())) {
+
+		if (MANUAL_REGISTER_CMD.equals(s)) {
+			registerManualSupply();
+		} else if (AUTO_REGISTER_CMD.equals(s)) {
+			autoRegisterLowStock();
+		} else if (s.equals(ts.t15())) {
 			dispose();
-//			 저장 버튼 이벤트 트리거
-//		#Todo 1. 발주 저장 시 배열에 해당 발주 품목을 배열에 저장 
 		} else if (s.equals(ts.t16())) {
-			
-			food.add(f1.getText());
-			count.add(Integer.parseInt(f2.getText()));
-			g.add(f3.getText());
-			
-			updateJpanelP2();
-			System.out.println("food" + food);
-			System.out.println("count" + count);
-			System.out.println("g" + g);
-			
-//			 비우기 버튼 이벤트 트리거
+			saveArraysAndClose();
 		} else if (s.equals(ts.t17())) {
 			f1.setText("");
 			f2.setText("");
 			f3.setText("");
-			
-			// 2. 레시피등록 패널 초기화
-			p3.removeAll();          // p3 안의 모든 컴포넌트(추가된 줄 포함) 제거
-			recipeFields.clear();    // 텍스트 필드 리스트 비우기 (다음 추가 시 다시 1번부터 시작)
-			initRecipeHeader();      // 상단 제목과 추가 버튼 다시 배치
-			p3.revalidate();         // 레이아웃 재계산
-			p3.repaint();            // 화면 다시 그리기
+
+			p3.removeAll();
+			recipeFields.clear();
+			initRecipeHeader();
+			p3.revalidate();
+			p3.repaint();
 		} else if (s.equals(ts.t18())) {
 			int rowIndex = recipeFields.size() + 1;
 
-			// JLabel과 JTextField 생성
 			JLabel numLabel = new JLabel(rowIndex + ". ");
 			JTextField newField = new JTextField(20);
-			// BoxLayout에서 텍스트 필드가 세로로 길게 늘어나는 현상 방지
 			newField.setMaximumSize(new Dimension(300, 28));
 			recipeFields.add(newField);
 
-			// 수평 Box로 "1. "과 텍스트 필드를 한 줄로 배치
 			Box rowBox = Box.createHorizontalBox();
 			rowBox.setAlignmentX(Component.CENTER_ALIGNMENT);
 			rowBox.add(numLabel);
 			rowBox.add(newField);
 
-			// p3에 추가 및 화면 갱신
 			p3.add(rowBox);
-			p3.add(Box.createVerticalStrut(5)); // 줄 간격 여백
+			p3.add(Box.createVerticalStrut(5));
 			p3.revalidate();
 			p3.repaint();
-		}
-//		물품 제거 리스트 제거 버튼
-		else if (s.equals(ts.t23())) {
-			// 체크된 항목 제거: 반드시 뒤(큰 인덱스)에서 앞으로 순회
-			// → 앞에서부터 지우면 뒤 요소들이 한 칸씩 당겨져서 인덱스가 어긋남
+		} else if (s.equals(ts.t23())) {
 			for (int i = radioList.size() - 1; i >= 0; i--) {
 				if (radioList.get(i).isSelected()) {
-					food.remove(i);   // List<String>   : remove(int index)
-					count.remove(i);  // List<Integer>  : i가 int 이므로 '인덱스' 삭제 (값 삭제 아님)
+					food.remove(i);
+					count.remove(i);
 					g.remove(i);
 				}
 			}
-			// 0 1 2 3 4 에서 하나를 지우면 ArrayList가 뒤 요소를 앞으로 당겨 0 1 2 3 이 됨
 
-			updateJpanelP2(); // 남은 데이터로 목록(라디오 버튼)을 다시 그림
+			updateJpanelP2();
 
 			System.out.println("food" + food);
 			System.out.println("count" + count);
 			System.out.println("g" + g);
 		}
 	}
-//	#Todo 2. 삭제 탭에서 제거시 배열에서 해당 배열 제거
-//	#Todo 3. 발주승인 버튼 클릭시 배열에 저장된 데이터 DB로 저장
-//	#Todo 4. Db 레시피 테이블에서 레시피 제거 기능 추가
+
+	// 중복등록 검사 함수
+	private boolean isDuplicateFood(String itemName) {
+		if (itemName == null) {
+			return false;
+		}
+		for (String existing : food) {
+			if (itemName.equals(existing)) {
+				return true;
+			}
+		}
+		return false;
+	}
 }

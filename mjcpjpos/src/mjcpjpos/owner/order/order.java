@@ -1,6 +1,7 @@
 package mjcpjpos.owner.order;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.util.ArrayList;
@@ -23,6 +24,11 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+
+import mjcpjpos.owner.order.centerUI.AllSupply;
+import mjcpjpos.owner.order.centerUI.OrderSupply;
+
 
 class GirdeLayoutUp extends JPanel {
 	GirdeLayoutUp() {
@@ -46,8 +52,9 @@ class GirdeLayoutUp extends JPanel {
 		add(new JLabel(""));
 		add(new JLabel(""));
 		
-		JComboBox<String> b2 = new JComboBox<String> (ts.t3());
-		add(b2);
+		// JTABLE 안으로 이동됨
+//		JComboBox<String> b2 = new JComboBox<String> (ts.t3());
+//		add(b2);
 		
 		JButton b1 = new JButton();
 		b1.setText(ts.t4());
@@ -98,11 +105,16 @@ class GirdeLayoutUp2 extends JPanel {
 		p3l2.setAlignmentX(Component.CENTER_ALIGNMENT);
 
 		p1l1.setText(ts.t5());
-		p1l2.setText(ts.n1());
+		p1l2.setText(String.valueOf(ts.supplyCount()));
+		
 		p2l1.setText(ts.t6());
+		p2l1.setForeground(cs.getRed());
 		p2l2.setText(ts.n2());
+		p2l2.setForeground(cs.getRed());
 		p3l1.setText(ts.t7());
+		p3l1.setForeground(cs.getBlue());
 		p3l2.setText(ts.n3());
+		p3l2.setForeground(cs.getBlue());
 
 
 		p1.add(p1l1);
@@ -171,45 +183,111 @@ class GirdeLayoutSouth extends JPanel implements ActionListener {
 	}
 }
 
-class FlowLayoutSouthUp extends JPanel {
-	FlowLayoutSouthUp() {
-    	ColorSettings cs = new ColorSettings();
-    	TextSettings ts = new TextSettings();
-		setLayout(new FlowLayout());
-		setBackground(cs.getBeige());
-		
-		JButton b1 = new JButton();
-		b1.setText(ts.t12());
-		add(b1);
-		
-		JButton b2 = new JButton();
-		b2.setText(ts.t13());
-		add(b2);
-		
-		JButton b3 = new JButton();
-		b3.setText(ts.t14());
-		add(b3);
-	}
+class FlowLayoutSouthUp extends JPanel implements ActionListener {
+    private final ColorSettings cs = new ColorSettings();
+    private final TextSettings ts = new TextSettings();
+    private final GrideLayoutCenter centerLayout;
+
+    FlowLayoutSouthUp(GrideLayoutCenter centerLayout) {
+        this.centerLayout = centerLayout;
+
+        setLayout(new FlowLayout());
+        setBackground(cs.getBeige());
+
+        JButton b1 = new JButton(ts.t12());
+        b1.addActionListener(this);
+        add(b1);
+
+        JButton b2 = new JButton(ts.t13());
+        b2.addActionListener(this);
+        add(b2);
+
+        JButton b3 = new JButton(ts.t14());
+        b3.addActionListener(this);
+        add(b3);
+    }
+
+    @Override
+    public void actionPerformed(ActionEvent ae) {
+        String s = ae.getActionCommand();
+        // 재고 표 객체
+    	AllSupply as = centerLayout.getAllSupply();
+    	// 발주 표 객체
+    	OrderSupply os = centerLayout.getorderSupply();
+
+        if (s.equals(ts.t12())) {
+        	System.out.println("물품목록 DB에서 가져오는 중");
+        	centerLayout.addAllSupplyBorderLayout();
+        	System.out.println("물품목록 로딩 완료");
+        } else if (s.equals(ts.t13())) {
+
+        } else if (s.equals(ts.t14())) {
+        	System.out.println("발주승인목록 가져오는 중");
+        	centerLayout.addOrderSupplyBorderLayout();
+        	System.out.println("발주승인목록 로딩 완료");
+        }
+    }
 }
+
 class GrideLayoutCenter extends JPanel {
+    private final JPanel p3;
+    private AllSupply allsupply;
+    private OrderSupply ordersupply;
+
     GrideLayoutCenter() {
-    	ColorSettings cs = new ColorSettings();
-        GirdeLayoutUp2 g1 = new GirdeLayoutUp2(); //위쪽 관리 품목 그리드 레이아웃 센터안의 그리드레이아웃 위쪽
-        
+        ColorSettings cs = new ColorSettings();
+        GirdeLayoutUp2 g1 = new GirdeLayoutUp2();
+
         setLayout(new BorderLayout());
 
         JPanel p1 = new JPanel();
         JPanel p2 = new JPanel();
-        JPanel p3 = new JPanel();
+        p3 = new JPanel();
 
         p1.setBackground(cs.getBeige());
         p2.setBackground(cs.getBeige());
+
+        p3.setLayout(new BorderLayout());
         p3.setBackground(cs.getWhite());
 
         add(g1, BorderLayout.NORTH);
         add(p1, BorderLayout.WEST);
         add(p2, BorderLayout.EAST);
         add(p3, BorderLayout.CENTER);
+        
+    }
+    // AllSupply.java 표 반환 함수
+    public AllSupply getAllSupply() {
+        return allsupply;
+    }
+    // AllSupply 보더 레이아웃 중앙에 배치 
+    //TODO 레시피 표 추가시 remove 필요
+    public void addAllSupplyBorderLayout() {
+    	p3.removeAll();          //기존 컴포넌트 제거
+        // 중앙 표 추가 
+        allsupply = new AllSupply();
+        allsupply.setVisible(true);
+        p3.add(allsupply, BorderLayout.CENTER);
+        p3.revalidate();         // 레이아웃 재배치
+        p3.repaint();            // 화면 다시 그리기
+    }
+    // orderSupply.java 표 반환 함수
+    public OrderSupply getorderSupply() {
+    	return ordersupply;
+    }
+    // OrderSupply 보더 레이아웃 중앙에 배치 
+    //TODO 레시피 표 추가시 remove 필요
+    public void addOrderSupplyBorderLayout() {
+    	p3.removeAll();          // 기존 컴포넌트 제거
+        // 발주 표 추가
+        ordersupply = new OrderSupply();
+        ordersupply.setVisible(true);
+        p3.add(ordersupply, BorderLayout.CENTER);
+        p3.revalidate();         // 레이아웃 재배치
+        p3.repaint();            // 화면 다시 그리기
+    }
+    public JPanel getP3() {
+        return p3;
     }
 }
 
@@ -228,7 +306,7 @@ public class order extends JPanel {
 		JPanel p1 = new JPanel();
 		p1.setLayout(new GridLayout(2, 1));
         GirdeLayoutSouth g2 = new GirdeLayoutSouth(); // 하단 범위
-        FlowLayoutSouthUp f1 = new FlowLayoutSouthUp();// 하단 위 범위
+        FlowLayoutSouthUp f1 = new FlowLayoutSouthUp(g3);// 하단 위 범위
         p1.add(f1); p1.add(g2);
         
         

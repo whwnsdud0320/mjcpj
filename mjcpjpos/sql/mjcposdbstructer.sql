@@ -123,19 +123,4 @@ CREATE TABLE ATTENDANCE (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='근무 기록 테이블';
 
 
--- ------------------------------------------------------------
--- 7. SUPPLY (소모품관리 테이블)  ※ 신규 테이블 — 컬럼 이름 전부 추정
--- ------------------------------------------------------------
-CREATE TABLE SUPPLY (
-    SUPPLY_ID    INT          NOT NULL AUTO_INCREMENT COMMENT '소모품 번호',
-    MENU_ID      INT          NOT NULL                COMMENT '연결된 메뉴',
-    SUPPLY_NAME  VARCHAR(50)  NOT NULL                COMMENT '소모품명  ⚠ 확인: 원본 Field CHAR',
-    UNIT         VARCHAR(10)  NULL                    COMMENT '단위  ⚠ 확인: 원본 Field2 CHAR',
-    STOCK_QTY    INT          NOT NULL DEFAULT 0      COMMENT '현재 재고  ⚠ 확인: 원본 Field3 INTd(오타)',
-    MIN_QTY      INT          NOT NULL DEFAULT 0      COMMENT '최소 재고 기준  ⚠ 확인: 원본 Field4 INT',
-    STATUS       VARCHAR(10)  NULL                    COMMENT '상태 (정상/부족)  ⚠ 확인: 원본 Field5 VARCHAR(10)',
-    UPDATED_AT   DATETIME     NULL                    COMMENT '최근 갱신 일시  ⚠ 확인: 원본 Field6 DATETIME',
-    PRIMARY KEY (SUPPLY_ID),
-    KEY IDX_SUPPLY_MENU (MENU_ID),
-    CONSTRAINT FK_SUPPLY_MENU FOREIGN KEY (MENU_ID) REFERENCES MENU (MENU_ID)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='소모품관리 테이블';
+CATEGORY
