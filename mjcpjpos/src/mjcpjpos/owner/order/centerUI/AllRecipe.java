@@ -1,0 +1,108 @@
+package mjcpjpos.owner.order.centerUI;
+
+import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
+
+import db.RecipeDB;
+import mjcpjpos.owner.order.PopUp;
+import mjcpjpos.owner.order.RecipeLogic;
+import mjcpjpos.owner.order.TextSettings;
+
+import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
+
+import javax.swing.table.DefaultTableModel;
+
+public class AllRecipe extends JPanel {
+	RecipeLogic recipel = new RecipeLogic();
+	RecipeDB recipedb = new RecipeDB();
+	TextSettings ts = new TextSettings();
+
+    private  DefaultTableModel tableModel1, tableModel2;
+    private  JTable table1, table2;
+
+    // 실행 코드는 반드시 생성자 안에 작성합니다.
+    public AllRecipe() {
+        // 패널 레이아웃 설정 (위/아래 또는 좌/우로 2개 배치)
+        setLayout(new GridLayout(2, 1, 10, 10));
+        
+        //컬럼명 정의 (0: 발주ID, 1: 재고명, 2: 발주수량, 3: 단위, 4: 발주상태)
+        String[] columns1 = {"ID", "메뉴명"};
+        String[] columns2 = {"ID", "물품명"};
+
+        // 모델 생성 및 셀 직접 수정 막기
+        tableModel1 = new DefaultTableModel(columns1, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+        tableModel2 = new DefaultTableModel(columns2, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+    	System.out.println("row 추가 중");
+    	
+    	// 상단 JTable 추가 하기
+    	ArrayList<String[]> recipeList = recipedb.getUpRecipeTableRow();
+    	for (int i = 0; i < recipeList.size(); i++) {
+    	    String[] row = recipeList.get(i);
+    	    tableModel1.addRow(new Object[] { row[0], row[2] });
+    	}
+    	
+
+    	
+    	
+    	System.out.println("row 추가 완료");
+        // 4getDownRecipeTableRow. JTable 설정 및 배치
+        table1 = new JTable(tableModel1);
+        table1.setRowHeight(26);
+        table1.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+
+        add(new JScrollPane(table1), BorderLayout.CENTER);
+        
+        table2 = new JTable(tableModel2);
+        table2.setRowHeight(26);
+        table2.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+
+        add(new JScrollPane(table2), BorderLayout.SOUTH);
+        
+        
+        // row 클릭 이벤트 리스너
+        table1.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                int row = table1.rowAtPoint(e.getPoint());
+                if (row != -1) {
+                    Object id = table1.getValueAt(row, 0);
+                    Object name = table1.getValueAt(row, 1);
+                    
+                    tableModel2.setRowCount(0);
+                    int num = Integer.parseInt((String) id);
+                    showSouthJTable(num);
+                }
+            }
+        });
+    }
+	public void showSouthJTable(int n) { 
+    	// 하단 JTable 추가 하기
+    	ArrayList<String[]> stockList = recipedb.getDownRecipeTableRow(n);
+    	for (int i = 0; i < stockList.size(); i++) {
+    	    String[] row = stockList.get(i);
+    	    tableModel2.addRow(new Object[] { row[0], row[1] });
+    	}
+	}
+    
+    
+}
+
+	// Menu_Id 가 같으면 같은 레시피
+	
+	// 표로 보여줄 목록 MENU_NAME (MENU_ID 로 추적) 1개만 표시, ITEM_NAME (STOCK_ID 로 추적), 여러개 표시 가능 USE_AMOUNT (STOCK_ID 로 단위 추적) ITEM_NAME과 같아야함
+	

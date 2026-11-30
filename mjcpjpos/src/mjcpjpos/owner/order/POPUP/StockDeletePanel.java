@@ -1,0 +1,92 @@
+package mjcpjpos.owner.order.POPUP;
+
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.util.ArrayList;
+import java.util.List;
+
+import javax.swing.BorderFactory;
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JRadioButton;
+import javax.swing.JScrollPane;
+
+import mjcpjpos.owner.order.TextSettings;
+
+public class StockDeletePanel extends JPanel implements ActionListener {
+    private static final String REMOVE_STOCK_CMD = "REMOVE_SELECTED_STOCK";
+
+    private final TextSettings ts;
+    private final StockCartState cartState;
+    private final List<JRadioButton> radioList = new ArrayList<>();
+
+    public StockDeletePanel(TextSettings ts, StockCartState cartState) {
+        this.ts = ts;
+        this.cartState = cartState;
+        refreshList();
+    }
+
+    public void refreshList() {
+        removeAll();
+        setLayout(new BorderLayout());
+        radioList.clear();
+
+        JPanel topPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        JButton removeBtn = new JButton(ts.t23());
+        removeBtn.setActionCommand(REMOVE_STOCK_CMD);
+        removeBtn.addActionListener(this);
+        topPanel.add(removeBtn);
+        add(topPanel, BorderLayout.NORTH);
+
+        JPanel listPanel = new JPanel();
+        listPanel.setLayout(new BoxLayout(listPanel, BoxLayout.Y_AXIS));
+        listPanel.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
+
+        List<String> food = cartState.getFood();
+        List<Integer> count = cartState.getCount();
+        List<String> g = cartState.getG();
+
+        for (int i = 0; i < food.size(); i++) {
+            JPanel rowPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
+            rowPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
+            rowPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+
+            JRadioButton rbFood = new JRadioButton(food.get(i));
+            radioList.add(rbFood);
+
+            JLabel qtyLabel = new JLabel(String.valueOf(count.get(i)));
+            JLabel unitLabel = new JLabel(g.get(i));
+
+            rowPanel.add(rbFood);
+            rowPanel.add(qtyLabel);
+            rowPanel.add(unitLabel);
+
+            listPanel.add(rowPanel);
+        }
+
+        JScrollPane scrollPane = new JScrollPane(listPanel);
+        scrollPane.setBorder(null);
+        add(scrollPane, BorderLayout.CENTER);
+
+        revalidate();
+        repaint();
+    }
+
+    @Override
+    public void actionPerformed(ActionEvent ae) {
+        if (REMOVE_STOCK_CMD.equals(ae.getActionCommand())) {
+            for (int i = radioList.size() - 1; i >= 0; i--) {
+                if (radioList.get(i).isSelected()) {
+                    cartState.removeAt(i);
+                }
+            }
+            refreshList();
+        }
+    }
+}

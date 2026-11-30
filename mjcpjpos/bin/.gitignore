@@ -1,2 +1,11 @@
-/mjcpjpos/
+/.DS_Store
+/db/
+/exception/
+/kiosk/
 /main/
+/mjcpjpos/
+/model/
+/module-info.class
+/shared/
+/thread/
+/view/
