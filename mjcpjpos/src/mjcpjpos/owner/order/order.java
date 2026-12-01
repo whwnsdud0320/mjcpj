@@ -19,8 +19,8 @@ import mjcpjpos.owner.order.centerUI.OrderStock;
 import mjcpjpos.owner.order.centerUI.RemoveStock;
 
 
-//TODO 레시피 등록, 제거 기능 만들기
-//TODO 새로고침 버튼 만들기
+		//TODO 레시피 등록, 제거 기능 만들기
+		//TODO 새로고침 버튼 만들기
 class GirdeLayoutUp extends JPanel {
     // 상단 타이틀 라벨과 새로고침 버튼을 GridLayout으로 배치하는 패널을 초기화한다
     GirdeLayoutUp() {
