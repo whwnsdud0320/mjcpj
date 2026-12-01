@@ -84,6 +84,8 @@ public class StaffPosWin extends JFrame implements ActionListener {
     private static final String CMD_CHANGE = "결제 변경";
     private static final String CMD_CANCEL = "결제 취소";
     private static final String CMD_CLEAR = "주문 비우기";
+    private static final String CMD_ALL_CASH = "전액 현금";
+    private static final String CMD_ALL_CARD = "전액 카드";
     private static final String CMD_LOGOUT = "로그아웃";
     private static final String CMD_EXIT = "종료";
 
@@ -288,7 +290,7 @@ public class StaffPosWin extends JFrame implements ActionListener {
         txtCash = new JTextField("0");
         txtCash.setHorizontalAlignment(JTextField.RIGHT);
         lblCard = new JLabel("카드 금액(자동) : 0원");
-        rowCash.add(new JLabel("현금 결제 금액", SwingConstants.RIGHT));
+        rowCash.add(new JLabel("현금으로 낼 금액", SwingConstants.RIGHT));
         rowCash.add(txtCash);
         rowCash.add(lblCard);
         bottom.add(rowCash);
@@ -298,7 +300,7 @@ public class StaffPosWin extends JFrame implements ActionListener {
         txtReceived.setHorizontalAlignment(JTextField.RIGHT);
         lblChange = new JLabel("거스름돈 : 0원");
         lblChange.setForeground(new Color(15, 118, 110));
-        rowRecv.add(new JLabel("손님에게 받은 돈", SwingConstants.RIGHT));
+        rowRecv.add(new JLabel("손님이 건넨 현금", SwingConstants.RIGHT));
         rowRecv.add(txtReceived);
         rowRecv.add(lblChange);
         bottom.add(rowRecv);
@@ -321,9 +323,14 @@ public class StaffPosWin extends JFrame implements ActionListener {
         }
         bottom.add(rowBtn);
 
-        JButton bClear = new JButton(CMD_CLEAR);
-        bClear.addActionListener(this);
-        bottom.add(bClear);
+        // 빠른 입력: [전액 현금] [전액 카드] [주문 비우기]
+        JPanel rowQuick = new JPanel(new GridLayout(1, 3, 6, 0));
+        for (String s : new String[] { CMD_ALL_CASH, CMD_ALL_CARD, CMD_CLEAR }) {
+            JButton b = new JButton(s);
+            b.addActionListener(this);
+            rowQuick.add(b);
+        }
+        bottom.add(rowQuick);
 
         p.add(bottom);
         return p;
@@ -356,6 +363,8 @@ public class StaffPosWin extends JFrame implements ActionListener {
             case CMD_CHANGE:  changePayment(); break;
             case CMD_CANCEL:  cancelPayment(); break;
             case CMD_CLEAR:   clearCart(); break;
+            case CMD_ALL_CASH: setAllCash(); break;
+            case CMD_ALL_CARD: setAllCard(); break;
             case CMD_LOGOUT:  logout(); break;
             case CMD_EXIT:    System.exit(0); break;
         }
@@ -515,7 +524,7 @@ public class StaffPosWin extends JFrame implements ActionListener {
         int cash = cashText.isEmpty() ? 0 : Integer.parseInt(cashText);
         if (cash < 0) throw new MinusException("금액은 0원 이상으로 입력하세요.");
         if (cash > payable) {
-            throw new MinusException("현금 결제 금액이 합계보다 " + won(cash - payable) + " 많습니다.");
+            throw new MinusException("현금으로 낼 금액이 합계보다 " + won(cash - payable) + " 많습니다.");
         }
         int card = payable - cash;
 
@@ -526,6 +535,21 @@ public class StaffPosWin extends JFrame implements ActionListener {
             throw new MinusException("받은 금액이 " + won(cash - received) + " 부족합니다.");
         }
         return new int[] { cash, card, received - cash };
+    }
+
+    // [전액 현금] : 현금으로 낼 금액 = 합계, 손님이 건넨 현금 칸으로 이동
+    private void setAllCash() {
+        txtCash.setText(String.valueOf(cartTotal()));
+        txtReceived.setText("");
+        updatePayPreview();
+        txtReceived.requestFocus();
+    }
+
+    // [전액 카드] : 현금 0원, 건넨 현금 없음 → 합계 전부 카드
+    private void setAllCard() {
+        txtCash.setText("0");
+        txtReceived.setText("");
+        updatePayPreview();
     }
 
     // 입력할 때마다 카드 금액 · 거스름돈 미리 보기
