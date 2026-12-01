@@ -159,15 +159,18 @@ public class RecipeDB {
     
     public ArrayList<String[]> getDownRecipeTableRow(int recipeId) {
         ArrayList<String[]> list = new ArrayList<>();
-        String sql = "SELECT DISTINCT "
+        String sql = "SELECT "
                    + "    s.STOCK_ID, "
-                   + "    s.ITEM_NAME "
+                   + "    s.ITEM_NAME, "
+                   + "    MIN(r.USE_AMOUNT) AS USE_AMOUNT, "
+                   + "    s.UNIT "
                    + "FROM RECIPE target "
                    + "JOIN RECIPE r "
                    + "    ON target.MENU_ID = r.MENU_ID "
                    + "JOIN STOCK s "
                    + "    ON r.STOCK_ID = s.STOCK_ID "
                    + "WHERE target.RECIPE_ID = ? "
+                   + "GROUP BY s.STOCK_ID, s.ITEM_NAME, s.UNIT "
                    + "ORDER BY s.STOCK_ID";
 
         try (Connection conn = con.getConnection();
@@ -177,9 +180,11 @@ public class RecipeDB {
 
             try (ResultSet rs = pstmt.executeQuery()) {
                 while (rs.next()) {
-                    String[] row = new String[2];
+                    String[] row = new String[4];
                     row[0] = String.valueOf(rs.getInt("STOCK_ID"));
                     row[1] = rs.getString("ITEM_NAME");
+                    row[2] = String.valueOf(rs.getDouble("USE_AMOUNT"));
+                    row[3] = rs.getString("UNIT");
                     list.add(row);
                 }
             }

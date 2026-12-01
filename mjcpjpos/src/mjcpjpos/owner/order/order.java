@@ -20,7 +20,6 @@ import mjcpjpos.owner.order.centerUI.RemoveStock;
 
 
 //TODO 레시피 등록, 제거 기능 만들기
-//TODO 물품삭제, 수정 기능 만들기
 //TODO 새로고침 버튼 만들기
 class GirdeLayoutUp extends JPanel {
     GirdeLayoutUp() {

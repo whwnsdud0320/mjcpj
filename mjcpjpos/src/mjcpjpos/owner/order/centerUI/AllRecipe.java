@@ -32,7 +32,7 @@ public class AllRecipe extends JPanel {
         
         //컬럼명 정의 (0: 발주ID, 1: 재고명, 2: 발주수량, 3: 단위, 4: 발주상태)
         String[] columns1 = {"ID", "메뉴명"};
-        String[] columns2 = {"ID", "물품명"};
+        String[] columns2 = {"ID", "물품명", "수량", "단위"};
 
         // 모델 생성 및 셀 직접 수정 막기
         tableModel1 = new DefaultTableModel(columns1, 0) {
@@ -56,11 +56,9 @@ public class AllRecipe extends JPanel {
     	    tableModel1.addRow(new Object[] { row[0], row[2] });
     	}
     	
-
-    	
-    	
     	System.out.println("row 추가 완료");
-        // 4getDownRecipeTableRow. JTable 설정 및 배치
+    	
+        // getDownRecipeTableRow. JTable 설정 및 배치
         table1 = new JTable(tableModel1);
         table1.setRowHeight(26);
         table1.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -95,7 +93,7 @@ public class AllRecipe extends JPanel {
     	ArrayList<String[]> stockList = recipedb.getDownRecipeTableRow(n);
     	for (int i = 0; i < stockList.size(); i++) {
     	    String[] row = stockList.get(i);
-    	    tableModel2.addRow(new Object[] { row[0], row[1] });
+    	    tableModel2.addRow(new Object[] { row[0], row[1], row[2], row[3] });
     	}
 	}
     

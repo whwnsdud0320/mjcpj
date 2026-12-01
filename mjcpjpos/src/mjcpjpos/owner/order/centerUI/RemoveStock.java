@@ -1,15 +1,22 @@
 package mjcpjpos.owner.order.centerUI;
 
 import java.awt.BorderLayout;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
@@ -22,26 +29,39 @@ import mjcpjpos.owner.order.ColorSettings;
 import mjcpjpos.owner.order.Stocklogic;
 import mjcpjpos.owner.order.TextSettings;
 
-public class RemoveStock extends JPanel {
+public class RemoveStock extends JPanel implements ActionListener {
     private static final String ALL_OPTION = "전체";
+
+    private static final String CMD_UPDATE = "UPDATE_STOCK";
+    private static final String CMD_DELETE = "DELETE_STOCK";
+    private static final String CMD_CANCEL = "CANCEL_STOCK";
 
     private final ColorSettings cs = new ColorSettings();
     private final Stocklogic stockl = new Stocklogic();
     private final TextSettings ts = new TextSettings();
-    private final DefaultTableModel tableModel;
-    private final JTable table;
+
+    private DefaultTableModel tableModel, tableModel2;
+    private JTable table, table2;
     private final TableRowSorter<DefaultTableModel> sorter;
+
     private final JComboBox<String> nameComboBox;
     private final JComboBox<String> statusComboBox;
     private final JComboBox<String> categoryComboBox;
 
-    public RemoveStock() {
-        setLayout(new BorderLayout());
+    private final JButton b1;
+    private final JButton b2;
+    private final JButton b3;
 
-        // 1. 컬럼명 정의 (0: ID, 1: 재고명, 2: 보유수량, 3: 최저수량, 4: 단위, 5: 상태, 6: 카테고리 7:주문 날짜)
+    private Integer selectedStockId = null;
+    private int currentSourceModelRow = -1;
+
+    public RemoveStock() {
+        setLayout(new BorderLayout(0, 8));
+
+        // 1. 상·하단 동일 컬럼명 정의 (0: ID, 1: 재고명, 2: 보유수량, 3: 최저수량, 4: 단위, 5: 상태, 6: 카테고리, 7: 최근 주문 날짜)
         String[] columns = {"ID", "재고명", "보유수량", "최저수량", "단위", "상태", "카테고리", "최근 주문 날짜"};
 
-        // 2. 모델 생성 및 셀 직접 수정 막기
+        // 2. 상단 전체 테이블 모델 (셀 직접 수정 불가)
         tableModel = new DefaultTableModel(columns, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -49,7 +69,15 @@ public class RemoveStock extends JPanel {
             }
         };
 
-        // 3. 초기 행 추가 및 콤보박스 옵션 수집
+        // 3. 하단 선택 행 테이블 모델 (재고명, 보유수량, 최저수량, 단위, 상태, 카테고리 수정 가능)
+        tableModel2 = new DefaultTableModel(columns, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return column == 1 || column == 2 || column == 3 || column == 4 || column == 5 || column == 6;
+            }
+        };
+
+        // 4. 초기 행 추가 및 콤보박스 옵션 수집
         Set<String> supplyNames = new LinkedHashSet<>();
         supplyNames.add(ALL_OPTION);
 
@@ -69,7 +97,7 @@ public class RemoveStock extends JPanel {
             }
         }
 
-        // 4. 테이블 및 정렬/필터 설정
+        // 5. 상·하단 테이블 및 정렬/필터 설정
         table = new JTable(tableModel);
         table.setRowHeight(26);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -77,7 +105,23 @@ public class RemoveStock extends JPanel {
         sorter = new TableRowSorter<>(tableModel);
         table.setRowSorter(sorter);
 
-        // 5. 상단 필터 콤보박스 패널
+        table2 = new JTable(tableModel2);
+        table2.setRowHeight(26);
+        table2.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+
+        // 6. Row 클릭 감지 리스너 추가
+        table.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                int viewRow = table.rowAtPoint(e.getPoint());
+                if (viewRow != -1) {
+                    int modelRow = table.convertRowIndexToModel(viewRow);
+                    handleRowClick(modelRow, e);
+                }
+            }
+        });
+
+        // 7. 상단 필터 콤보박스 패널 (NORTH)
         nameComboBox = new JComboBox<>(supplyNames.toArray(new String[0]));
         statusComboBox = new JComboBox<>(new String[]{ALL_OPTION, "정상", "부족"});
         categoryComboBox = new JComboBox<>(categories.toArray(new String[0]));
@@ -95,11 +139,152 @@ public class RemoveStock extends JPanel {
         filterPanel.add(new JLabel("카테고리:"));
         filterPanel.add(categoryComboBox);
 
+        // 8. 하단 선택 행 패널 + 한 줄 버튼 패널 (SOUTH)
+        JPanel bottomPanel = new JPanel(new BorderLayout(0, 4));
+        JPanel buttonBottomPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 2));
+
+        b1 = new JButton("수정 적용");
+        b2 = new JButton("선택한 물품 제거");
+        b3 = new JButton("취소");
+
+        b1.setActionCommand(CMD_UPDATE);
+        b2.setActionCommand(CMD_DELETE);
+        b3.setActionCommand(CMD_CANCEL);
+
+        b1.addActionListener(this);
+        b2.addActionListener(this);
+        b3.addActionListener(this);
+
+        buttonBottomPanel.setBackground(cs.getBeige());
+        buttonBottomPanel.add(b1);
+        buttonBottomPanel.add(b2);
+        buttonBottomPanel.add(b3);
+
+        bottomPanel.setBackground(cs.getBeige());
+        bottomPanel.setPreferredSize(new Dimension(0, 120));
+        bottomPanel.add(new JScrollPane(table2), BorderLayout.CENTER);
+        bottomPanel.add(buttonBottomPanel, BorderLayout.SOUTH);
+
         add(filterPanel, BorderLayout.NORTH);
         add(new JScrollPane(table), BorderLayout.CENTER);
+        add(bottomPanel, BorderLayout.SOUTH);
 
         if (table.getRowCount() > 0) {
             table.setRowSelectionInterval(0, 0);
+            int firstModelRow = table.convertRowIndexToModel(0);
+            loadRowToBottomTable(firstModelRow);
+        }
+    }
+
+    @Override
+    public void actionPerformed(ActionEvent ae) {
+        String command = ae.getActionCommand();
+
+        if (CMD_UPDATE.equals(command)) {
+            updateSelectedStock();
+        } else if (CMD_DELETE.equals(command)) {
+            deleteSelectedStock();
+        } else if (CMD_CANCEL.equals(command)) {
+            cancelSelectionAndEdit();
+        }
+    }
+
+    private void updateSelectedStock() {
+        if (table2.isEditing()) {
+            table2.getCellEditor().stopCellEditing();
+        }
+
+        if (selectedStockId == null || currentSourceModelRow < 0 || tableModel2.getRowCount() == 0) {
+            JOptionPane.showMessageDialog(this, "수정할 물품을 먼저 선택해 주세요.");
+            return;
+        }
+
+        try {
+            String itemName = String.valueOf(tableModel2.getValueAt(0, 1));
+            int quantity = Integer.parseInt(String.valueOf(tableModel2.getValueAt(0, 2)).trim());
+            int safeStock = Integer.parseInt(String.valueOf(tableModel2.getValueAt(0, 3)).trim());
+            String unit = String.valueOf(tableModel2.getValueAt(0, 4));
+            String category = String.valueOf(tableModel2.getValueAt(0, 6));
+
+            boolean updated = stockl.editStock(selectedStockId, itemName, category, quantity, safeStock, unit);
+            if (updated) {
+                for (int col = 0; col < tableModel2.getColumnCount(); col++) {
+                    tableModel.setValueAt(tableModel2.getValueAt(0, col), currentSourceModelRow, col);
+                }
+                JOptionPane.showMessageDialog(this, "수정 사항이 DB에 반영되었습니다.");
+            } else {
+                JOptionPane.showMessageDialog(this, "DB 수정에 실패했습니다.");
+            }
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "보유수량과 최저수량은 숫자로 입력해 주세요.");
+        }
+    }
+
+    private void deleteSelectedStock() {
+        if (table2.isEditing()) {
+            table2.getCellEditor().stopCellEditing();
+        }
+
+        if (selectedStockId == null || currentSourceModelRow < 0 || tableModel2.getRowCount() == 0) {
+            JOptionPane.showMessageDialog(this, "제거할 물품을 먼저 선택해 주세요.");
+            return;
+        }
+
+        String itemName = String.valueOf(tableModel2.getValueAt(0, 1));
+        int confirm = JOptionPane.showConfirmDialog(
+                this,
+                "[" + itemName + "] 물품을 삭제하면 연결된 레시피 항목도 함께 삭제됩니다.\n정말 DB에서 삭제하시겠습니까?",
+                "물품 제거",
+                JOptionPane.YES_NO_OPTION
+        );
+
+        if (confirm != JOptionPane.YES_OPTION) {
+            return;
+        }
+
+        boolean deleted = stockl.deleteStock(selectedStockId);
+        if (deleted) {
+            tableModel.removeRow(currentSourceModelRow);
+            tableModel2.setRowCount(0);
+            selectedStockId = null;
+            currentSourceModelRow = -1;
+            table.clearSelection();
+            JOptionPane.showMessageDialog(this, "물품이 DB에서 제거되었습니다.");
+        } else {
+            JOptionPane.showMessageDialog(this, "DB 삭제에 실패했습니다.");
+        }
+    }
+
+    private void cancelSelectionAndEdit() {
+        if (table2.isEditing()) {
+            table2.getCellEditor().cancelCellEditing();
+        }
+        table.clearSelection();
+        tableModel2.setRowCount(0);
+        selectedStockId = null;
+        currentSourceModelRow = -1;
+    }
+
+    private void loadRowToBottomTable(int modelRow) {
+        currentSourceModelRow = modelRow;
+
+        Object[] rowData = new Object[tableModel.getColumnCount()];
+        for (int col = 0; col < tableModel.getColumnCount(); col++) {
+            rowData[col] = tableModel.getValueAt(modelRow, col);
+        }
+
+        selectedStockId = parseStockId(rowData[0]);
+
+        tableModel2.setRowCount(0);
+        tableModel2.addRow(rowData);
+    }
+
+    private Integer parseStockId(Object idObj) {
+        if (idObj == null) return null;
+        try {
+            return Integer.parseInt(idObj.toString().trim());
+        } catch (NumberFormatException ex) {
+            return null;
         }
     }
 
@@ -126,7 +311,17 @@ public class RemoveStock extends JPanel {
 
         if (table.getRowCount() > 0) {
             table.setRowSelectionInterval(0, 0);
+            int firstModelRow = table.convertRowIndexToModel(0);
+            loadRowToBottomTable(firstModelRow);
+        } else {
+            selectedStockId = null;
+            currentSourceModelRow = -1;
+            tableModel2.setRowCount(0);
         }
+    }
+
+    public Integer getSelectedStockId() {
+        return selectedStockId;
     }
 
     public DefaultTableModel getTableModel() {
@@ -136,6 +331,14 @@ public class RemoveStock extends JPanel {
     public JTable getTable() {
         return table;
     }
-    
-    
+
+    private void handleRowClick(int modelRow, MouseEvent e) {
+        loadRowToBottomTable(modelRow);
+
+        System.out.println("선택된 모델 행: " + modelRow
+                + " | ID: " + tableModel.getValueAt(modelRow, 0)
+                + " | 재고명: " + tableModel.getValueAt(modelRow, 1)
+                + " | 보유수량: " + tableModel.getValueAt(modelRow, 2)
+                + " | 단위: " + tableModel.getValueAt(modelRow, 4));
+    }
 }

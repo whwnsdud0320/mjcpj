@@ -3,7 +3,6 @@ package db;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-import java.sql.Timestamp;
 
 public class StockDB {
     DBConnection con = new DBConnection();
@@ -61,7 +60,8 @@ public class StockDB {
         Unit = null;
         Last_Update = null;
 
-        String sql = "SELECT STOCK_ID, ITEM_NAME, CATEGORY, QUANTITY, SAFE_STOCK, UNIT, LAST_UPDATE " + "FROM STOCK WHERE STOCK_ID = ?";
+        String sql = "SELECT STOCK_ID, ITEM_NAME, CATEGORY, QUANTITY, SAFE_STOCK, UNIT, LAST_UPDATE "
+                   + "FROM STOCK WHERE STOCK_ID = ?";
 
         try (Connection conn = con.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
@@ -121,48 +121,99 @@ public class StockDB {
         return count;
     }
 
-    public void insertStockTable (String item_name, String category, int quantity, int safe_stock, String unit) {
+    public void insertStockTable(String item_name, String category, int quantity, int safe_stock, String unit) {
         DBConnection dbCon = new DBConnection();
         int rowsAffected = 0;
         String sql = "INSERT INTO STOCK (ITEM_NAME, CATEGORY, QUANTITY, SAFE_STOCK, UNIT) VALUES (?, ?, ?, ?, ?)";
-        
-        
+
         try (Connection conn = dbCon.getConnection();
-                PreparedStatement pstmt = conn.prepareStatement(sql)) {
-        	
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+
             pstmt.setString(1, item_name);
             pstmt.setString(2, category);
             pstmt.setInt(3, quantity);
             pstmt.setInt(4, safe_stock);
             pstmt.setString(5, unit);
 
-           rowsAffected = pstmt.executeUpdate();
-           
-           } catch (Exception e) {
-               e.printStackTrace();
-           }
+            rowsAffected = pstmt.executeUpdate();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
-    
-    public void updateStockTable (String item_name, String category, int quantity, int safe_stock, String unit, int stock_id) {
+
+    public void updateStockTable(String item_name, String category, int quantity, int safe_stock, String unit, int stock_id) {
         DBConnection dbCon = new DBConnection();
         int rowsAffected = 0;
-        
-    	String sql = "UPDATE STOCK SET ITEM_NAME = ?, CATEGORY = ?, QUANTITY = ?, SAFE_STOCK = ?, UNIT = ? WHERE STOCK_ID = ?";
-    	
+
+        String sql = "UPDATE STOCK SET ITEM_NAME = ?, CATEGORY = ?, QUANTITY = ?, SAFE_STOCK = ?, UNIT = ? WHERE STOCK_ID = ?";
+
         try (Connection conn = dbCon.getConnection();
-                PreparedStatement pstmt = conn.prepareStatement(sql)) {
-        	
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+
             pstmt.setString(1, item_name);
             pstmt.setString(2, category);
             pstmt.setInt(3, quantity + Integer.parseInt(selectColumns(stock_id, "QUANTITY")));
             pstmt.setInt(4, safe_stock);
             pstmt.setString(5, unit);
             pstmt.setInt(6, stock_id);
-            
+
             rowsAffected = pstmt.executeUpdate();
-            
-           } catch (Exception e) {
-               e.printStackTrace();
-           }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    // 수정 적용: 입력한 수량/정보로 STOCK 테이블 직접 업데이트
+    public boolean editStockTable(String itemName, String category, int quantity, int safeStock, String unit, int stockId) {
+        String sql = "UPDATE STOCK SET ITEM_NAME = ?, CATEGORY = ?, QUANTITY = ?, SAFE_STOCK = ?, UNIT = ? WHERE STOCK_ID = ?";
+
+        try (Connection conn = con.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+
+            pstmt.setString(1, itemName);
+            pstmt.setString(2, category);
+            pstmt.setInt(3, quantity);
+            pstmt.setInt(4, safeStock);
+            pstmt.setString(5, unit);
+            pstmt.setInt(6, stockId);
+
+            int rowsAffected = pstmt.executeUpdate();
+            return rowsAffected > 0;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+    // 선택한 물품 제거: STOCK_ID 기준으로 STOCK 테이블에서 삭제
+ // 선택한 물품 제거: RECIPE 참조 삭제 후 STOCK 테이블에서 삭제
+    public boolean deleteStockTable(int stockId) {
+        String deleteRecipeSql = "DELETE FROM RECIPE WHERE STOCK_ID = ?";
+        String deleteStockSql = "DELETE FROM STOCK WHERE STOCK_ID = ?";
+
+        try (Connection conn = con.getConnection()) {
+            conn.setAutoCommit(false);
+
+            try (PreparedStatement recipePstmt = conn.prepareStatement(deleteRecipeSql);
+                 PreparedStatement stockPstmt = conn.prepareStatement(deleteStockSql)) {
+
+                recipePstmt.setInt(1, stockId);
+                recipePstmt.executeUpdate();
+
+                stockPstmt.setInt(1, stockId);
+                int rowsAffected = stockPstmt.executeUpdate();
+
+                conn.commit();
+                return rowsAffected > 0;
+            } catch (Exception e) {
+                conn.rollback();
+                throw e;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
+        }
     }
 }
