@@ -35,7 +35,8 @@ public class PopUp extends JDialog implements ActionListener {
     private final RecipeRegisterPanel recipeRegisterPanel;
     private final RecipeDeletePanel recipeDeletePanel;
 
-    PopUp(JFrame parent, String title, boolean mode, String msg) {
+    // 발주 관련 팝업 다이얼로그를 초기화하고 지정한 탭을 선택한 상태로 구성한다
+    PopUp(JFrame parent, String title, boolean mode, String msg, int initialTab) {
         super(parent, title, mode);
 
         setSize(900, 450);
@@ -50,10 +51,11 @@ public class PopUp extends JDialog implements ActionListener {
         recipeDeletePanel = new RecipeDeletePanel();
 
         JTabbedPane tbp = new JTabbedPane();
-        tbp.addTab(ts.t8(), stockRegisterPanel);
-        tbp.addTab(ts.t9(), stockDeletePanel);
-        tbp.addTab(ts.t10(), recipeRegisterPanel);
-        tbp.addTab(ts.t11(), recipeDeletePanel);
+        tbp.addTab(ts.t8(),  stockRegisterPanel);   // 탭 0: 물품 장바구니 등록
+        tbp.addTab(ts.t9(),  stockDeletePanel);      // 탭 1: 장바구니 물품 삭제
+        tbp.addTab(ts.t10(), recipeRegisterPanel);   // 탭 2: 레시피 등록
+        tbp.addTab(ts.t11(), recipeDeletePanel);     // 탭 3: 레시피 삭제
+        tbp.setSelectedIndex(initialTab);
 
         add(tbp, BorderLayout.CENTER);
 
@@ -72,6 +74,7 @@ public class PopUp extends JDialog implements ActionListener {
         add(p5, BorderLayout.SOUTH);
     }
 
+    // 이전에 저장된 장바구니 항목을 CartState에 복원하여 팝업 재진입 시 데이터를 유지한다
     private void restoreSavedItemsToCart() {
         for (int i = 0; i < savedFood.size(); i++) {
             String itemName = savedFood.get(i);
@@ -83,6 +86,7 @@ public class PopUp extends JDialog implements ActionListener {
         }
     }
 
+    // 현재 CartState의 모든 항목을 정적 리스트에 저장한 뒤 다이얼로그를 닫는다
     private void saveArraysAndClose() {
         savedFood = new ArrayList<>(cartState.getFood());
         savedCount = new ArrayList<>(cartState.getCount());
@@ -92,30 +96,46 @@ public class PopUp extends JDialog implements ActionListener {
         dispose();
     }
 
+    // 저장된 장바구니에서 i번째 품목명을 반환한다
     public static String getSavedFood(int i) {
         return savedFood.get(i);
     }
 
+    // 저장된 장바구니에서 i번째 품목의 발주 수량을 반환한다
     public static int getSavedCount(int i) {
         return savedCount.get(i);
     }
 
+    // 저장된 장바구니에서 i번째 품목의 단위 문자열을 반환한다
     public static String getSavedG(int i) {
         return savedG.get(i);
     }
 
+    // 저장된 장바구니에서 i번째 품목의 카테고리를 반환한다
     public static String getSavedCategory(int i) {
         return savedCategory.get(i);
     }
 
+    // 저장된 장바구니의 전체 품목 수를 반환한다
     public static int getSavedFoodCount() {
         return savedFood.size();
     }
     
+    // 저장된 장바구니에서 i번째 품목의 최소 발주 수량을 반환한다
     public static int getSavedlCount(int i) {
     	return savedlCount.get(i);
     }
 
+    // 발주 완료 후 팝업의 저장 장바구니 데이터를 모두 초기화한다
+    public static void clearSaved() {
+        savedFood.clear();
+        savedCount.clear();
+        savedG.clear();
+        savedCategory.clear();
+        savedlCount.clear();
+    }
+
+    // 취소/저장/비우기 버튼 클릭 이벤트를 처리하여 각 동작을 수행한다
     @Override
     public void actionPerformed(ActionEvent ae) {
         String s = ae.getActionCommand();

@@ -25,7 +25,6 @@ public class StaffPosWin extends JFrame {
         lblClock = new JLabel();
         toolBar.add(lblStaffInfo);
         toolBar.add(lblClock);
-        
         JButton btnAttendanceIn = new JButton("출근 체크");
         btnAttendanceIn.addActionListener(e -> JOptionPane.showMessageDialog(this, "출근이 기록되었습니다."));
         JButton btnAttendanceOut = new JButton("퇴근 체크");

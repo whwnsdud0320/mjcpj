@@ -14,15 +14,17 @@ import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
 import mjcpjpos.owner.order.PopUp;
+import mjcpjpos.owner.order.Refreshable;
 import mjcpjpos.owner.order.Stocklogic;
 
-public class OrderStock extends JPanel implements ActionListener {
+public class OrderStock extends JPanel implements ActionListener, Refreshable {
 	Stocklogic stockl = new Stocklogic();
     private final DefaultTableModel tableModel;
     private final JTable table;
     
+    // PopUp에서 저장된 발주 항목을 테이블로 구성하고 발주 승인 버튼을 배치하여 초기화한다
     public OrderStock() {
-        
+
         setLayout(new BorderLayout());
 
         // 1. 컬럼명 정의 (0: 발주ID, 1: 재고명, 2: 발주수량, 3: 단위, 4: 발주상태)
@@ -79,6 +81,7 @@ public class OrderStock extends JPanel implements ActionListener {
         
     }
     
+    // 발주승인 버튼 클릭 시 DB에 발주 데이터를 저장하고 테이블을 초기화한다
     @Override
     public void actionPerformed(ActionEvent ae) {
     	String s = ae.getActionCommand();
@@ -90,11 +93,28 @@ public class OrderStock extends JPanel implements ActionListener {
     	}
     }
 
+    // 발주 목록 테이블의 DefaultTableModel을 반환한다
     public DefaultTableModel getTableModel() {
         return tableModel;
     }
 
+    // 발주 목록을 표시하는 JTable 인스턴스를 반환한다
     public JTable getTable() {
         return table;
+    }
+
+    // PopUp에 저장된 최신 발주 항목으로 테이블 데이터를 갱신한다
+    @Override
+    public void refresh() {
+        tableModel.setRowCount(0);
+        int supplycount = PopUp.getSavedFoodCount();
+        String[] tempString = new String[4];
+        for (int cnt = 0; cnt < supplycount; cnt++) {
+            tempString[0] = PopUp.getSavedFood(cnt);
+            tempString[1] = String.valueOf(PopUp.getSavedCount(cnt));
+            tempString[2] = PopUp.getSavedG(cnt);
+            tempString[3] = PopUp.getSavedCategory(cnt);
+            tableModel.addRow(tempString.clone());
+        }
     }
 }

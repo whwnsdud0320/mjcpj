@@ -6,6 +6,7 @@ import javax.swing.table.DefaultTableModel;
 import db.RecipeDB;
 import mjcpjpos.owner.order.PopUp;
 import mjcpjpos.owner.order.RecipeLogic;
+import mjcpjpos.owner.order.Refreshable;
 import mjcpjpos.owner.order.TextSettings;
 
 import java.awt.*;
@@ -17,7 +18,7 @@ import java.util.Map;
 
 import javax.swing.table.DefaultTableModel;
 
-public class AllRecipe extends JPanel {
+public class AllRecipe extends JPanel implements Refreshable {
 	RecipeLogic recipel = new RecipeLogic();
 	RecipeDB recipedb = new RecipeDB();
 	TextSettings ts = new TextSettings();
@@ -25,7 +26,7 @@ public class AllRecipe extends JPanel {
     private  DefaultTableModel tableModel1, tableModel2;
     private  JTable table1, table2;
 
-    // 실행 코드는 반드시 생성자 안에 작성합니다.
+    // DB에서 레시피 목록을 불러와 상단/하단 테이블을 초기화하고 행 클릭 리스너를 등록한다
     public AllRecipe() {
         // 패널 레이아웃 설정 (위/아래 또는 좌/우로 2개 배치)
         setLayout(new GridLayout(2, 1, 10, 10));
@@ -88,7 +89,8 @@ public class AllRecipe extends JPanel {
             }
         });
     }
-	public void showSouthJTable(int n) { 
+    // 선택된 레시피 ID(n)에 해당하는 재료 목록을 하단 테이블에 표시한다
+	public void showSouthJTable(int n) {
     	// 하단 JTable 추가 하기
     	ArrayList<String[]> stockList = recipedb.getDownRecipeTableRow(n);
     	for (int i = 0; i < stockList.size(); i++) {
@@ -96,6 +98,17 @@ public class AllRecipe extends JPanel {
     	    tableModel2.addRow(new Object[] { row[0], row[1], row[2], row[3] });
     	}
 	}
+
+    // DB에서 최신 레시피 목록을 다시 불러와 상단/하단 테이블을 초기화하고 갱신한다
+    @Override
+    public void refresh() {
+        tableModel1.setRowCount(0);
+        tableModel2.setRowCount(0);
+        ArrayList<String[]> recipeList = recipedb.getUpRecipeTableRow();
+        for (String[] row : recipeList) {
+            tableModel1.addRow(new Object[]{ row[0], row[2] });
+        }
+    }
     
     
 }

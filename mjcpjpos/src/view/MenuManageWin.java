@@ -6,7 +6,7 @@ import java.awt.*;
 public class MenuManageWin extends JPanel {
     public MenuManageWin() {
         setLayout(new BorderLayout());
-        
+
         JPanel topPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
         topPanel.add(new JLabel("카테고리 선택: "));
         JComboBox<String> cbCategory = new JComboBox<>(new String[]{"전체", "커피", "라떼", "에이드", "디저트"});

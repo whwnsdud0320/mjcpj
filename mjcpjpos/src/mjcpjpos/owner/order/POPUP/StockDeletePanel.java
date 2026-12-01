@@ -26,12 +26,14 @@ public class StockDeletePanel extends JPanel implements ActionListener {
     private final StockCartState cartState;
     private final List<JRadioButton> radioList = new ArrayList<>();
 
+    // 텍스트 설정과 장바구니 상태를 주입받아 패널을 초기화하고 목록을 표시한다
     public StockDeletePanel(TextSettings ts, StockCartState cartState) {
         this.ts = ts;
         this.cartState = cartState;
         refreshList();
     }
 
+    // 장바구니 목록을 다시 읽어 패널의 라디오버튼 목록을 새로 그린다
     public void refreshList() {
         removeAll();
         setLayout(new BorderLayout());
@@ -78,6 +80,7 @@ public class StockDeletePanel extends JPanel implements ActionListener {
         repaint();
     }
 
+    // 삭제 버튼 클릭 시 선택된 항목을 장바구니에서 제거하고 목록을 갱신한다
     @Override
     public void actionPerformed(ActionEvent ae) {
         if (REMOVE_STOCK_CMD.equals(ae.getActionCommand())) {

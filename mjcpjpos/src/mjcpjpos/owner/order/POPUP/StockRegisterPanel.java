@@ -30,9 +30,10 @@ public class StockRegisterPanel extends JPanel implements ActionListener {
     private final JTextField f5 = new JTextField(15);
     private final JTextField extraPercentField = new JTextField(5);
 
-    private final JButton registerBtn = new JButton("등록");
-    private final JButton autoRegisterBtn = new JButton("자동 등록");
+    private final JButton registerBtn = new JButton();
+    private final JButton autoRegisterBtn = new JButton();
 
+    // 의존 객체를 주입받아 수동·자동 재고 등록 UI를 초기화하는 생성자
     public StockRegisterPanel(TextSettings ts, Stocklogic stockl, StockCartState cartState, Runnable onCartChanged) {
         this.ts = ts;
         this.stockl = stockl;
@@ -40,6 +41,9 @@ public class StockRegisterPanel extends JPanel implements ActionListener {
         this.onCartChanged = onCartChanged;
 
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
+
+        registerBtn.setText(ts.t33());
+        autoRegisterBtn.setText(ts.t34());
 
         JPanel manualRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 6));
         manualRow.add(new JLabel(ts.t19()));
@@ -71,6 +75,7 @@ public class StockRegisterPanel extends JPanel implements ActionListener {
         add(autoRow);
     }
 
+    // 수동 입력 필드 5개를 모두 빈 문자열로 초기화하는 메서드
     public void clearInputs() {
         f1.setText("");
         f2.setText("");
@@ -79,6 +84,7 @@ public class StockRegisterPanel extends JPanel implements ActionListener {
         f5.setText("");
     }
 
+    // 입력 필드 값을 검증하고 중복 여부를 확인한 뒤 장바구니에 재고 항목을 수동으로 추가하는 메서드
     private void registerManualStock() {
         String itemName = f1.getText();
         if (itemName == null || itemName.trim().isEmpty()) {
@@ -118,6 +124,7 @@ public class StockRegisterPanel extends JPanel implements ActionListener {
         f5.setText("");
     }
 
+    // 재고 테이블에서 부족 상태인 물품을 추가 비율을 적용하여 자동으로 발주 목록에 등록하는 메서드
     private void autoRegisterLowStock() {
         double extraPercent;
         try {
@@ -182,6 +189,7 @@ public class StockRegisterPanel extends JPanel implements ActionListener {
         }
     }
 
+    // 객체 값을 double로 안전하게 변환하며 변환 실패 시 0.0을 반환하는 메서드
     private double parseDoubleSafe(Object val) {
         if (val == null) return 0.0;
         if (val instanceof Number) return ((Number) val).doubleValue();
@@ -192,6 +200,7 @@ public class StockRegisterPanel extends JPanel implements ActionListener {
         }
     }
 
+    // 버튼 클릭 이벤트를 처리하여 수동 등록 또는 자동 부족 재고 등록을 실행하는 메서드
     @Override
     public void actionPerformed(ActionEvent ae) {
         String cmd = ae.getActionCommand();

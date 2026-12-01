@@ -185,32 +185,78 @@ public class StockDB {
         }
     }
 
-    // 선택한 물품 제거: STOCK_ID 기준으로 STOCK 테이블에서 삭제
- // 선택한 물품 제거: RECIPE 참조 삭제 후 STOCK 테이블에서 삭제
+    // 선택한 물품을 삭제하고 STOCK_ID 와 RECIPE.STOCK_ID 를 재정렬한다
     public boolean deleteStockTable(int stockId) {
-        String deleteRecipeSql = "DELETE FROM RECIPE WHERE STOCK_ID = ?";
-        String deleteStockSql = "DELETE FROM STOCK WHERE STOCK_ID = ?";
-
         try (Connection conn = con.getConnection()) {
+
+            // FK 검사 비활성화 (ID 재정렬 중 일시적 불일치 허용)
+            try (PreparedStatement p = conn.prepareStatement("SET FOREIGN_KEY_CHECKS = 0")) {
+                p.execute();
+            }
+
             conn.setAutoCommit(false);
+            try {
+                // 1. 해당 재고를 참조하는 레시피 행 삭제
+                try (PreparedStatement p = conn.prepareStatement(
+                        "DELETE FROM RECIPE WHERE STOCK_ID = ?")) {
+                    p.setInt(1, stockId);
+                    p.executeUpdate();
+                }
 
-            try (PreparedStatement recipePstmt = conn.prepareStatement(deleteRecipeSql);
-                 PreparedStatement stockPstmt = conn.prepareStatement(deleteStockSql)) {
+                // 2. 재고 행 삭제
+                int affected;
+                try (PreparedStatement p = conn.prepareStatement(
+                        "DELETE FROM STOCK WHERE STOCK_ID = ?")) {
+                    p.setInt(1, stockId);
+                    affected = p.executeUpdate();
+                }
+                if (affected == 0) {
+                    conn.rollback();
+                    return false;
+                }
 
-                recipePstmt.setInt(1, stockId);
-                recipePstmt.executeUpdate();
+                // 3. 삭제된 ID 이후의 RECIPE.STOCK_ID 를 1씩 당김
+                try (PreparedStatement p = conn.prepareStatement(
+                        "UPDATE RECIPE SET STOCK_ID = STOCK_ID - 1 WHERE STOCK_ID > ?")) {
+                    p.setInt(1, stockId);
+                    p.executeUpdate();
+                }
 
-                stockPstmt.setInt(1, stockId);
-                int rowsAffected = stockPstmt.executeUpdate();
+                // 4. 삭제된 ID 이후의 STOCK.STOCK_ID 를 1씩 당김
+                try (PreparedStatement p = conn.prepareStatement(
+                        "UPDATE STOCK SET STOCK_ID = STOCK_ID - 1 WHERE STOCK_ID > ?")) {
+                    p.setInt(1, stockId);
+                    p.executeUpdate();
+                }
 
                 conn.commit();
-                return rowsAffected > 0;
+                return true;
+
             } catch (Exception e) {
                 conn.rollback();
                 throw e;
             } finally {
                 conn.setAutoCommit(true);
+
+                // FK 검사 재활성화
+                try (PreparedStatement p = conn.prepareStatement("SET FOREIGN_KEY_CHECKS = 1")) {
+                    p.execute();
+                }
+
+                // AUTO_INCREMENT 를 현재 최대값 + 1 로 재설정
+                try (PreparedStatement p = conn.prepareStatement(
+                        "SELECT COALESCE(MAX(STOCK_ID), 0) + 1 FROM STOCK");
+                     ResultSet rs = p.executeQuery()) {
+                    if (rs.next()) {
+                        int nextId = rs.getInt(1);
+                        try (PreparedStatement alt = conn.prepareStatement(
+                                "ALTER TABLE STOCK AUTO_INCREMENT = " + nextId)) {
+                            alt.execute();
+                        }
+                    }
+                }
             }
+
         } catch (Exception e) {
             e.printStackTrace();
             return false;

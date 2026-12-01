@@ -26,10 +26,11 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
 
 import mjcpjpos.owner.order.ColorSettings;
+import mjcpjpos.owner.order.Refreshable;
 import mjcpjpos.owner.order.Stocklogic;
 import mjcpjpos.owner.order.TextSettings;
 
-public class RemoveStock extends JPanel implements ActionListener {
+public class RemoveStock extends JPanel implements ActionListener, Refreshable {
     private static final String ALL_OPTION = "전체";
 
     private static final String CMD_UPDATE = "UPDATE_STOCK";
@@ -55,6 +56,7 @@ public class RemoveStock extends JPanel implements ActionListener {
     private Integer selectedStockId = null;
     private int currentSourceModelRow = -1;
 
+    // DB에서 재고 목록을 불러와 상단 필터·전체 테이블·하단 편집 테이블·버튼 패널을 초기화한다
     public RemoveStock() {
         setLayout(new BorderLayout(0, 8));
 
@@ -143,9 +145,9 @@ public class RemoveStock extends JPanel implements ActionListener {
         JPanel bottomPanel = new JPanel(new BorderLayout(0, 4));
         JPanel buttonBottomPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 2));
 
-        b1 = new JButton("수정 적용");
-        b2 = new JButton("선택한 물품 제거");
-        b3 = new JButton("취소");
+        b1 = new JButton(ts.t31());
+        b2 = new JButton(ts.t32());
+        b3 = new JButton(ts.t15());
 
         b1.setActionCommand(CMD_UPDATE);
         b2.setActionCommand(CMD_DELETE);
@@ -176,6 +178,7 @@ public class RemoveStock extends JPanel implements ActionListener {
         }
     }
 
+    // 버튼 명령(수정/삭제/취소)을 판별하여 해당 처리 메서드를 호출한다
     @Override
     public void actionPerformed(ActionEvent ae) {
         String command = ae.getActionCommand();
@@ -189,6 +192,7 @@ public class RemoveStock extends JPanel implements ActionListener {
         }
     }
 
+    // 하단 테이블에서 편집된 재고 정보를 DB에 반영하고 상단 테이블 행도 갱신한다
     private void updateSelectedStock() {
         if (table2.isEditing()) {
             table2.getCellEditor().stopCellEditing();
@@ -220,6 +224,7 @@ public class RemoveStock extends JPanel implements ActionListener {
         }
     }
 
+    // 선택된 재고를 DB에서 삭제하고 상단 테이블에서 해당 행을 제거한다
     private void deleteSelectedStock() {
         if (table2.isEditing()) {
             table2.getCellEditor().stopCellEditing();
@@ -255,6 +260,7 @@ public class RemoveStock extends JPanel implements ActionListener {
         }
     }
 
+    // 테이블 선택 및 하단 편집 내용을 취소하고 초기 상태로 되돌린다
     private void cancelSelectionAndEdit() {
         if (table2.isEditing()) {
             table2.getCellEditor().cancelCellEditing();
@@ -265,6 +271,7 @@ public class RemoveStock extends JPanel implements ActionListener {
         currentSourceModelRow = -1;
     }
 
+    // 상단 테이블의 지정 행 데이터를 하단 편집 테이블에 복사하고 선택 ID를 저장한다
     private void loadRowToBottomTable(int modelRow) {
         currentSourceModelRow = modelRow;
 
@@ -279,6 +286,7 @@ public class RemoveStock extends JPanel implements ActionListener {
         tableModel2.addRow(rowData);
     }
 
+    // 테이블 셀의 ID 값을 Integer로 파싱하며 null이나 오류 시 null을 반환한다
     private Integer parseStockId(Object idObj) {
         if (idObj == null) return null;
         try {
@@ -288,6 +296,7 @@ public class RemoveStock extends JPanel implements ActionListener {
         }
     }
 
+    // 콤보박스에서 선택된 조건으로 상단 테이블을 필터링하고 첫 행을 하단에 로드한다
     private void applyFilter() {
         String selectedName = (String) nameComboBox.getSelectedItem();
         String selectedStatus = (String) statusComboBox.getSelectedItem();
@@ -320,18 +329,22 @@ public class RemoveStock extends JPanel implements ActionListener {
         }
     }
 
+    // 현재 하단 테이블에서 선택된 재고의 ID를 반환한다
     public Integer getSelectedStockId() {
         return selectedStockId;
     }
 
+    // 상단 전체 재고 테이블의 DefaultTableModel을 반환한다
     public DefaultTableModel getTableModel() {
         return tableModel;
     }
 
+    // 상단 재고 목록을 표시하는 JTable 인스턴스를 반환한다
     public JTable getTable() {
         return table;
     }
 
+    // 상단 테이블 행 클릭 시 해당 행을 하단 편집 테이블에 로드하고 로그를 출력한다
     private void handleRowClick(int modelRow, MouseEvent e) {
         loadRowToBottomTable(modelRow);
 
@@ -340,5 +353,38 @@ public class RemoveStock extends JPanel implements ActionListener {
                 + " | 재고명: " + tableModel.getValueAt(modelRow, 1)
                 + " | 보유수량: " + tableModel.getValueAt(modelRow, 2)
                 + " | 단위: " + tableModel.getValueAt(modelRow, 4));
+    }
+
+    // DB에서 최신 재고 데이터를 다시 불러와 테이블·콤보박스·선택 상태를 초기화한다
+    @Override
+    public void refresh() {
+        tableModel.setRowCount(0);
+        tableModel2.setRowCount(0);
+        selectedStockId = null;
+        currentSourceModelRow = -1;
+
+        LinkedHashSet<String> supplyNames = new LinkedHashSet<>();
+        supplyNames.add(ALL_OPTION);
+        LinkedHashSet<String> categories = new LinkedHashSet<>();
+        categories.add(ALL_OPTION);
+
+        for (int i = 1; i <= ts.stockCount(); i++) {
+            Object[] row = stockl.getTableRow(i);
+            if (row != null && row.length >= 6) {
+                tableModel.addRow(row);
+                if (row[1] != null) supplyNames.add(row[1].toString());
+                if (row.length >= 7 && row[6] != null && !row[6].toString().isBlank()) {
+                    categories.add(row[6].toString());
+                }
+            }
+        }
+
+        nameComboBox.setModel(new javax.swing.DefaultComboBoxModel<>(supplyNames.toArray(new String[0])));
+        categoryComboBox.setModel(new javax.swing.DefaultComboBoxModel<>(categories.toArray(new String[0])));
+
+        if (table.getRowCount() > 0) {
+            table.setRowSelectionInterval(0, 0);
+            loadRowToBottomTable(0);
+        }
     }
 }

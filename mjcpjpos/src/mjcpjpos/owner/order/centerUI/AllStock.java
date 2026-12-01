@@ -19,10 +19,11 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
 
 import mjcpjpos.owner.order.ColorSettings;
+import mjcpjpos.owner.order.Refreshable;
 import mjcpjpos.owner.order.Stocklogic;
 import mjcpjpos.owner.order.TextSettings;
 
-public class AllStock extends JPanel {
+public class AllStock extends JPanel implements Refreshable {
     private static final String ALL_OPTION = "전체";
 
     private final ColorSettings cs = new ColorSettings();
@@ -36,6 +37,7 @@ public class AllStock extends JPanel {
     private final JComboBox<String> categoryComboBox;
     private final StockBarChartPanel chartPanel;
 
+    // DB에서 재고 데이터를 불러와 테이블·필터·차트를 초기화하고 화면에 배치한다
     public AllStock() {
         setLayout(new BorderLayout());
 
@@ -109,7 +111,7 @@ public class AllStock extends JPanel {
         }
     }
 
-    // 표 행 선택 변경 시 그래프와 동기화
+    // 테이블 행 선택 변경 시 차트를 자동으로 동기화하는 리스너를 등록한다
     private void linkTableAndChart() {
         table.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
@@ -118,6 +120,7 @@ public class AllStock extends JPanel {
         });
     }
 
+    // 현재 선택된 테이블 행의 재고 정보를 읽어 차트 패널에 반영한다
     private void syncChartWithSelectedRow() {
         int viewRow = table.getSelectedRow();
         if (viewRow == -1) {
@@ -133,6 +136,7 @@ public class AllStock extends JPanel {
         chartPanel.setStockData(name, stockQty, minQty, unit);
     }
 
+    // 콤보박스에서 선택된 재고명·상태·카테고리 조건으로 테이블 행을 필터링한다
     private void applyFilter() {
         String selectedName = (String) nameComboBox.getSelectedItem();
         String selectedStatus = (String) statusComboBox.getSelectedItem();
@@ -162,6 +166,7 @@ public class AllStock extends JPanel {
         }
     }
 
+    // 테이블 셀 값을 double 숫자로 변환하며 null이나 파싱 오류 시 0을 반환한다
     private double parseNumber(Object value) {
         if (value == null) return 0;
         if (value instanceof Number) return ((Number) value).doubleValue();
@@ -172,15 +177,45 @@ public class AllStock extends JPanel {
         }
     }
 
+    // 재고 테이블의 DefaultTableModel을 반환한다
     public DefaultTableModel getTableModel() {
         return tableModel;
     }
 
+    // 재고 목록을 표시하는 JTable 인스턴스를 반환한다
     public JTable getTable() {
         return table;
     }
 
+    // 재고 막대 차트 패널 인스턴스를 반환한다
     public StockBarChartPanel getChartPanel() {
         return chartPanel;
+    }
+
+    // DB에서 최신 재고 데이터를 다시 불러와 테이블과 콤보박스를 갱신한다
+    @Override
+    public void refresh() {
+        tableModel.setRowCount(0);
+
+        LinkedHashSet<String> supplyNames = new LinkedHashSet<>();
+        supplyNames.add(ALL_OPTION);
+        LinkedHashSet<String> categories = new LinkedHashSet<>();
+        categories.add(ALL_OPTION);
+
+        for (int i = 1; i <= ts.stockCount(); i++) {
+            Object[] row = stockl.getTableRow(i);
+            if (row != null && row.length >= 6) {
+                tableModel.addRow(row);
+                if (row[1] != null) supplyNames.add(row[1].toString());
+                if (row.length >= 7 && row[6] != null && !row[6].toString().isBlank()) {
+                    categories.add(row[6].toString());
+                }
+            }
+        }
+
+        nameComboBox.setModel(new javax.swing.DefaultComboBoxModel<>(supplyNames.toArray(new String[0])));
+        categoryComboBox.setModel(new javax.swing.DefaultComboBoxModel<>(categories.toArray(new String[0])));
+
+        applyFilter();
     }
 }

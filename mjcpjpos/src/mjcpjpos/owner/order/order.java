@@ -22,6 +22,7 @@ import mjcpjpos.owner.order.centerUI.RemoveStock;
 //TODO 레시피 등록, 제거 기능 만들기
 //TODO 새로고침 버튼 만들기
 class GirdeLayoutUp extends JPanel {
+    // 상단 타이틀 라벨과 새로고침 버튼을 GridLayout으로 배치하는 패널을 초기화한다
     GirdeLayoutUp() {
         TextSettings ts = new TextSettings();
         setLayout(new GridLayout(2, 5));
@@ -44,6 +45,7 @@ class GirdeLayoutUp extends JPanel {
 
         JButton b1 = new JButton();
         b1.setText(ts.t4());
+        b1.addActionListener(e -> RefreshManager.refresh());
         add(b1);
     }
 }
@@ -52,6 +54,7 @@ class GirdeLayoutUp2 extends JPanel {
     ColorSettings cs = new ColorSettings();
     TextSettings ts = new TextSettings();
 
+    // 전체 재고 수, 부족 재고, 정상 재고 수를 카드 형태로 표시하는 패널을 초기화한다
     GirdeLayoutUp2() {
         setLayout(new GridLayout(1, 3, 10, 0));
         setBackground(cs.getBeige());
@@ -114,6 +117,7 @@ class GirdeLayoutSouth extends JPanel implements ActionListener {
     ColorSettings cs = new ColorSettings();
     TextSettings ts = new TextSettings();
 
+    // 하단 기능 버튼(레시피 등록/수정 등)을 GridLayout으로 배치하는 패널을 초기화한다
     GirdeLayoutSouth() {
         setLayout(new GridLayout(1, 4));
         setBackground(cs.getBeige());
@@ -139,19 +143,23 @@ class GirdeLayoutSouth extends JPanel implements ActionListener {
         add(b4);
     }
 
+    // 버튼 클릭 이벤트를 처리하여 해당 팝업 또는 기능을 실행한다
     @Override
     public void actionPerformed(ActionEvent ae) {
         String s = ae.getActionCommand();
 
         if (s.equals(ts.t8())) {
-            PopUp md = new PopUp(null, ts.t8(), true, ts.t8());
+            PopUp md = new PopUp(null, ts.t8(), true, ts.t8(), 0);
             md.setVisible(true);
         } else if (s.equals(ts.t9())) {
-
+            PopUp md = new PopUp(null, ts.t9(), true, ts.t9(), 1);
+            md.setVisible(true);
         } else if (s.equals(ts.t10())) {
-
+            PopUp md = new PopUp(null, ts.t10(), true, ts.t10(), 2);
+            md.setVisible(true);
         } else if (s.equals(ts.t11())) {
-
+            PopUp md = new PopUp(null, ts.t11(), true, ts.t11(), 3);
+            md.setVisible(true);
         }
     }
 }
@@ -161,6 +169,7 @@ class FlowLayoutSouthUp extends JPanel implements ActionListener {
     private final TextSettings ts = new TextSettings();
     private final GrideLayoutCenter centerLayout;
 
+    // 중앙 레이아웃 참조를 받아 화면 전환 버튼들을 FlowLayout으로 배치하는 패널을 초기화한다
     FlowLayoutSouthUp(GrideLayoutCenter centerLayout) {
         this.centerLayout = centerLayout;
 
@@ -184,6 +193,7 @@ class FlowLayoutSouthUp extends JPanel implements ActionListener {
         add(b4);
     }
 
+    // 버튼 클릭에 따라 중앙 패널에 물품목록/레시피/발주/제거 화면을 전환하여 표시한다
     @Override
     public void actionPerformed(ActionEvent ae) {
         String s = ae.getActionCommand();
@@ -217,6 +227,7 @@ class GrideLayoutCenter extends JPanel {
     private AllRecipe allrecipe;
     private RemoveStock removestock;
 
+    // BorderLayout 기반으로 중앙 콘텐츠 영역과 상단 요약 패널을 배치하는 패널을 초기화한다
     GrideLayoutCenter() {
         ColorSettings cs = new ColorSettings();
         GirdeLayoutUp2 g1 = new GirdeLayoutUp2();
@@ -239,60 +250,77 @@ class GrideLayoutCenter extends JPanel {
         add(p3, BorderLayout.CENTER);
     }
 
+    // 현재 등록된 AllStock 인스턴스를 반환한다
     public AllStock getAllStock() {
         return allstock;
     }
 
+    // 중앙 패널에 AllStock(전체 재고 목록) 화면을 새로 생성하여 표시한다
     public void addAllStockBorderLayout() {
         p3.removeAll();
         allstock = new AllStock();
+        RefreshManager.register(allstock);
         allstock.setVisible(true);
         p3.add(allstock, BorderLayout.CENTER);
         p3.revalidate();
         p3.repaint();
     }
 
+    // 현재 등록된 OrderStock 인스턴스를 반환한다
     public OrderStock getOrderStock() {
         return orderstock;
     }
+
+    // 중앙 패널에 OrderStock(발주 승인 목록) 화면을 새로 생성하여 표시한다
     public void addOrderStockBorderLayout() {
         p3.removeAll();
         orderstock = new OrderStock();
+        RefreshManager.register(orderstock);
         orderstock.setVisible(true);
         p3.add(orderstock, BorderLayout.CENTER);
         p3.revalidate();
         p3.repaint();
     }
     
+    // 현재 등록된 AllRecipe 인스턴스를 반환한다
     public AllRecipe getAllRecipe() {
     	return allrecipe;
     }
+
+    // 중앙 패널에 AllRecipe(레시피 목록) 화면을 새로 생성하여 표시한다
     public void addAllRecipeBorderLayout() {
         p3.removeAll();
         allrecipe = new AllRecipe();
+        RefreshManager.register(allrecipe);
         allrecipe.setVisible(true);
         p3.add(allrecipe, BorderLayout.CENTER);
         p3.revalidate();
         p3.repaint();
     }
     
+    // 현재 등록된 RemoveStock 인스턴스를 반환한다
     public RemoveStock getRemoveStock() {
     	return removestock;
     }
+
+    // 중앙 패널에 RemoveStock(물품 제거 목록) 화면을 새로 생성하여 표시한다
     public void addRemoveStockBorderLayout() {
         p3.removeAll();
         removestock = new RemoveStock();
+        RefreshManager.register(removestock);
         removestock.setVisible(true);
         p3.add(removestock, BorderLayout.CENTER);
         p3.revalidate();
         p3.repaint();
     }
+    // 콘텐츠가 삽입되는 중앙 내부 패널(p3)을 반환한다
     public JPanel getP3() {
         return p3;
     }
 }
 
 public class order extends JPanel {
+    // 주문 관리 메인 패널을 초기화하고 상단/중앙/하단 레이아웃을 조립한다
     public order() {
         ColorSettings cs = new ColorSettings();
         setBackground(cs.getBeige());
