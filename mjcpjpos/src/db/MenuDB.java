@@ -83,4 +83,19 @@ public class MenuDB {
 
         return null;
     }
+
+    // [조회] 노출 중인 카테고리 목록 (탭 표시 순서대로) — POS 카운터 메뉴판에서 사용 (조준영 추가)
+    public List<model.Category> getCategoryList() {
+        List<model.Category> list = new ArrayList<>();
+        String sql = "SELECT * FROM CATEGORY WHERE IS_ACTIVE = TRUE ORDER BY SORT_ORDER, CATEGORY_ID";
+        try (Connection conn = DBConnection.getConnection();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
+            while (rs.next()) {
+                list.add(new model.Category(rs.getInt("CATEGORY_ID"),
+                        rs.getString("CATEGORY_NAME"), rs.getInt("SORT_ORDER")));
+            }
+        } catch (SQLException e) { e.printStackTrace(); }
+        return list;
+    }
 }
