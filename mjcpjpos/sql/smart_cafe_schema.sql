@@ -1,14 +1,14 @@
 -- ============================================================
 --  스마트 카페 주문·결제 통합 관리 시스템 — 수정 계획서 기준 10개 테이블
---  (DBConnection.java가 연결하는 DB 이름: smart_cafe)
+--  (DBConnection.java가 연결하는 DB 이름: mjcpos)
 --
 --  ※ DB 설계 담당은 양현준. 이 파일은 화면 3(POS) 테스트를 위해
 --    수정 계획서 3장 표 27~36을 그대로 옮긴 초안이다. 팀에서 확정한 SQL이 있으면 그것을 쓴다.
---  ※ 실행하면 smart_cafe DB를 지우고 새로 만든다.
+--  ※ 실행하면 mjcpos DB를 지우고 새로 만든다. 그다음 orderTestData.sql로 테스트 데이터를 넣는다.
 -- ============================================================
-DROP DATABASE IF EXISTS smart_cafe;
-CREATE DATABASE smart_cafe DEFAULT CHARACTER SET utf8mb4;
-USE smart_cafe;
+DROP DATABASE IF EXISTS mjcpos;
+CREATE DATABASE mjcpos DEFAULT CHARACTER SET utf8mb4;
+USE mjcpos;
 
 -- 1. STAFF — 직원 계정 및 권한
 CREATE TABLE STAFF (

@@ -3,6 +3,7 @@ package mjcpjpos.owner;
 import javax.swing.*;
 import mjcpjpos.owner.logout.logout;
 import mjcpjpos.owner.menu.manu; // 명칭 주의: 소문자 manu 패널
+import mjcpjpos.owner.order.TextSettings;
 import mjcpjpos.owner.order.order;
 import mjcpjpos.owner.statistics.statistics;
 
@@ -15,12 +16,13 @@ class BordeLayoutOwnerPos extends JFrame implements ActionListener {
 	Container ct = getContentPane();
 	JPanel l1 = new JPanel(); // 서쪽 사이드바 패널
 	JPanel l2 = new JPanel(); // 중앙 패널 (화면 교체용)
-	
+
 	// 패널 인스턴스들을 매번 새로 만들지 않고 미리 하나씩 생성
 	manu mn = new manu();
 	order od = new order();
 	statistics st = new statistics();
 	logout lg = new logout();
+	TextSettings ts = new TextSettings();
 	
 	BordeLayoutOwnerPos() {
 		// 중앙 패널을 BorderLayout으로 설정
@@ -39,10 +41,10 @@ class BordeLayoutOwnerPos extends JFrame implements ActionListener {
 		f1.setMaximumSize(new Dimension(sidebarWidth, 40));
 		
 		// 버튼 생성 및 크기 고정
-		JButton b1 = new JButton("메뉴-카테고리");
-		JButton b2 = new JButton("재고-발주");
-		JButton b3 = new JButton("근태-매출통계");
-		JButton b4 = new JButton("로그아웃");
+		JButton b1 = new JButton(ts.t27());
+		JButton b2 = new JButton(ts.t28());
+		JButton b3 = new JButton(ts.t29());
+		JButton b4 = new JButton(ts.t30());
 		
 		Dimension buttonSize = new Dimension(sidebarWidth, 50);
 		b1.setMaximumSize(buttonSize);
@@ -82,13 +84,13 @@ class BordeLayoutOwnerPos extends JFrame implements ActionListener {
         
 		l2.removeAll();
         
-		if (s.equals("메뉴-카테고리")) {
+		if (s.equals(ts.t27())) {
 			l2.add(mn, BorderLayout.CENTER); // 패널 배치 시 레이아웃 구역 명시
-		} else if (s.equals("재고-발주")) {
+		} else if (s.equals(ts.t28())) {
 			l2.add(od, BorderLayout.CENTER);
-		} else if (s.equals("근태-매출통계")) {
+		} else if (s.equals(ts.t29())) {
 			l2.add(st, BorderLayout.CENTER);
-		} else if (s.equals("로그아웃")) {
+		} else if (s.equals(ts.t30())) {
 			l2.add(lg, BorderLayout.CENTER);
 		}
 		
