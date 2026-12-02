@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+
 public class KioskWin extends JFrame {
     private CardLayout cardLayout;
     private JPanel mainCardPanel;

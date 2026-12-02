@@ -1,246 +1,152 @@
 package mjcpjpos.owner.order;
 
 import java.awt.BorderLayout;
-import java.awt.Component;
-import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.util.ArrayList;
 import java.util.List;
 
-import javax.swing.Box;
-import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
-import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JRadioButton;
 import javax.swing.JTabbedPane;
-import javax.swing.JTextField;
 
-class PopUp extends JDialog implements ActionListener {
-	JPanel p2 = new JPanel();
-	JPanel p3 = new JPanel();
-	List<JTextField> recipeFields = new ArrayList<>();
-	ArrayList<JRadioButton> radioList = new ArrayList<>();
+import mjcpjpos.owner.order.POPUP.RecipeDeletePanel;
+import mjcpjpos.owner.order.POPUP.RecipeRegisterPanel;
+import mjcpjpos.owner.order.POPUP.StockCartState;
+import mjcpjpos.owner.order.POPUP.StockDeletePanel;
+import mjcpjpos.owner.order.POPUP.StockRegisterPanel;
 
-	// 물품 재고 설정 배열 3개 정의 0번쨰 기준으로 같음
-	List<String> food = new ArrayList<>();
-	List<Integer> count = new ArrayList<>();
-	List<String> g = new ArrayList<>();
-	
-	TextSettings ts = new TextSettings();
-	ColorSettings cs = new ColorSettings();
-	JTextField f1 = new JTextField(15);
-	JTextField f2 = new JTextField(15);
-	JTextField f3 = new JTextField(15);
+public class PopUp extends JDialog implements ActionListener {
+    private static List<String> savedFood = new ArrayList<>();
+    private static List<Integer> savedCount = new ArrayList<>();
+    private static List<String> savedG = new ArrayList<>();
+    private static List<String> savedCategory = new ArrayList<>();
+    private static List<Integer> savedlCount = new ArrayList<>();
 
-	// ID 중복 체크를 위한 다이어로그 창 클래스
-	PopUp(JFrame parent, String title, boolean mode, String msg) {
-		super(parent, title, mode); // JDialog(parent, title, mode); 생성자 호출
+    private final TextSettings ts = new TextSettings();
+    private final ColorSettings cs = new ColorSettings();
+    private final Stocklogic stockl = new Stocklogic();
+    private final StockCartState cartState = new StockCartState();
 
-		setSize(900, 450);
-		setLayout(new BorderLayout());
-		setBackground(cs.getBeige());
+    private final StockRegisterPanel stockRegisterPanel;
+    private final StockDeletePanel stockDeletePanel;
+    private final RecipeRegisterPanel recipeRegisterPanel;
+    private final RecipeDeletePanel recipeDeletePanel;
 
-		JTabbedPane tbp = new JTabbedPane();
+    // 발주 관련 팝업 다이얼로그를 초기화하고 지정한 탭을 선택한 상태로 구성한다
+    PopUp(JFrame parent, String title, boolean mode, String msg, int initialTab) {
+        super(parent, title, mode);
 
-		JPanel p1 = new JPanel(new FlowLayout());
-		p3.setLayout(new BoxLayout(p3, BoxLayout.Y_AXIS));
-		JPanel p4 = new JPanel();
-		JPanel p5 = new JPanel();
+        setSize(900, 450);
+        setLayout(new BorderLayout());
+        setBackground(cs.getBeige());
 
-		tbp.addTab(ts.t8(), p1);
-		tbp.addTab(ts.t9(), p2);
-		tbp.addTab(ts.t10(), p3);
-		tbp.addTab(ts.t11(), p4);
+        restoreSavedItemsToCart();
 
-		add(tbp, BorderLayout.CENTER); // 중복 add(tbp) 제거
+        stockDeletePanel = new StockDeletePanel(ts, cartState);
+        stockRegisterPanel = new StockRegisterPanel(ts, stockl, cartState, stockDeletePanel::refreshList);
+        recipeRegisterPanel = new RecipeRegisterPanel(ts);
+        recipeDeletePanel = new RecipeDeletePanel();
 
-		JButton b1 = new JButton();
-		JButton b2 = new JButton();
-		JButton b3 = new JButton();
+        JTabbedPane tbp = new JTabbedPane();
+        tbp.addTab(ts.t8(),  stockRegisterPanel);   // 탭 0: 물품 장바구니 등록
+        tbp.addTab(ts.t9(),  stockDeletePanel);      // 탭 1: 장바구니 물품 삭제
+        tbp.addTab(ts.t10(), recipeRegisterPanel);   // 탭 2: 레시피 등록
+        tbp.addTab(ts.t11(), recipeDeletePanel);     // 탭 3: 레시피 삭제
+        tbp.setSelectedIndex(initialTab);
 
-		b1.addActionListener(this);
-		b2.addActionListener(this);
-		b3.addActionListener(this);
+        add(tbp, BorderLayout.CENTER);
 
-		p5.add(b1);
-		p5.add(b2);
-		p5.add(b3);
+        JPanel p5 = new JPanel();
+        JButton b1 = new JButton(ts.t15());
+        JButton b2 = new JButton(ts.t16());
+        JButton b3 = new JButton(ts.t17());
 
-		b1.setText(ts.t15());
-		b2.setText(ts.t16());
-		b3.setText(ts.t17());
-		add(p5, BorderLayout.SOUTH);
+        b1.addActionListener(this);
+        b2.addActionListener(this);
+        b3.addActionListener(this);
 
-		// 물품등록 패널
-		JLabel l1 = new JLabel(ts.t19());
-		JLabel l2 = new JLabel(ts.t20());
-		JLabel l3 = new JLabel(ts.t21());
+        p5.add(b1);
+        p5.add(b2);
+        p5.add(b3);
+        add(p5, BorderLayout.SOUTH);
+    }
 
-		f1.setText("");
-		f2.setText("");
-		f3.setText("");
+    // 이전에 저장된 장바구니 항목을 CartState에 복원하여 팝업 재진입 시 데이터를 유지한다
+    private void restoreSavedItemsToCart() {
+        for (int i = 0; i < savedFood.size(); i++) {
+            String itemName = savedFood.get(i);
+            int qty = (i < savedCount.size()) ? savedCount.get(i) : 0;
+            String unit = (i < savedG.size()) ? savedG.get(i) : "";
+            String cat = (i < savedCategory.size()) ? savedCategory.get(i) : "";
+            int lc = (i < savedlCount.size()) ? savedlCount.get(i) : 0;
+            cartState.addItem(itemName, qty, unit, cat, lc);
+        }
+    }
 
-		p1.add(l1);
-		p1.add(f1);
-		p1.add(l2);
-		p1.add(f2);
-		p1.add(l3);
-		p1.add(f3);
+    // 현재 CartState의 모든 항목을 정적 리스트에 저장한 뒤 다이얼로그를 닫는다
+    private void saveArraysAndClose() {
+        savedFood = new ArrayList<>(cartState.getFood());
+        savedCount = new ArrayList<>(cartState.getCount());
+        savedG = new ArrayList<>(cartState.getG());
+        savedCategory = new ArrayList<>(cartState.getCategory());
+        savedlCount = new ArrayList<>(cartState.getLCount());
+        dispose();
+    }
 
-		// 레시피등록 패널 (상단 중앙 정렬)
-		JLabel l4 = new JLabel(ts.t22());
-		JTextField f4 = new JTextField();
-		l4.setAlignmentX(Component.CENTER_ALIGNMENT); // 가로 중앙 정렬
-		f4.setMaximumSize(new Dimension(300, 28));
-		f4.setAlignmentX(Component.CENTER_ALIGNMENT);
-		p3.add(l4);
-		p3.add(f4);
-		p3.add(Box.createVerticalStrut(5)); // 라벨과 버튼 사이 여백
+    // 저장된 장바구니에서 i번째 품목명을 반환한다
+    public static String getSavedFood(int i) {
+        return savedFood.get(i);
+    }
 
-		JButton b4 = new JButton(ts.t18());
-		b4.setAlignmentX(Component.CENTER_ALIGNMENT); // 가로 중앙 정렬
-		b4.addActionListener(this);
-		p3.add(b4);
+    // 저장된 장바구니에서 i번째 품목의 발주 수량을 반환한다
+    public static int getSavedCount(int i) {
+        return savedCount.get(i);
+    }
 
-		p3.add(Box.createVerticalStrut(10)); // 버튼과 입력 필드 목록 사이 여백
-		
-		// 물품 장바구니 제거 패널
-		JLabel l5 = new JLabel();
-		JLabel l6 = new JLabel();
-		JLabel l7 = new JLabel();
-		
-		updateJpanelP2();
-	}
-	
-	private void updateJpanelP2 () {
-		p2.removeAll();      // 기존에 그려진 컴포넌트 초기화 (목록이 비었을 때도 이전 항목이 남지 않도록 항상 실행)
-		radioList.clear();   // 기존 라디오 버튼 리스트 초기화 (food/count/g 와 인덱스가 항상 같도록 매번 새로 생성)
+    // 저장된 장바구니에서 i번째 품목의 단위 문자열을 반환한다
+    public static String getSavedG(int i) {
+        return savedG.get(i);
+    }
 
-		// 목록이 비어 있으면 for문이 돌지 않고 제거 버튼만 남음 (비었을 때 별도 처리가 필요하면 여기서 처리)
-		for (int i = 0; i < food.size(); i++) {
-			// 1. 음식 이름을 중복 선택 가능한 라디오 버튼으로 생성
-			// (ButtonGroup에 넣지 않으면 중복 체크가 가능합니다)
-			JRadioButton rbFood = new JRadioButton(food.get(i));
-			radioList.add(rbFood); // 나중에 체크 여부 확인을 위해 리스트에 저장
-			p2.add(rbFood);
+    // 저장된 장바구니에서 i번째 품목의 카테고리를 반환한다
+    public static String getSavedCategory(int i) {
+        return savedCategory.get(i);
+    }
 
-			// 2. 수량 라벨
-			JLabel l11 = new JLabel(String.valueOf(count.get(i)));
-			p2.add(l11);
+    // 저장된 장바구니의 전체 품목 수를 반환한다
+    public static int getSavedFoodCount() {
+        return savedFood.size();
+    }
+    
+    // 저장된 장바구니에서 i번째 품목의 최소 발주 수량을 반환한다
+    public static int getSavedlCount(int i) {
+    	return savedlCount.get(i);
+    }
 
-			// 3. 단위/가격(g) 라벨
-			JLabel l12 = new JLabel(g.get(i));
-			p2.add(l12);
-		}
+    // 발주 완료 후 팝업의 저장 장바구니 데이터를 모두 초기화한다
+    public static void clearSaved() {
+        savedFood.clear();
+        savedCount.clear();
+        savedG.clear();
+        savedCategory.clear();
+        savedlCount.clear();
+    }
 
-		// 제거 버튼은 목록 맨 뒤에 항상 한 번만 추가
-		JButton b1 = new JButton();
-		b1.setText(ts.t23());
-		b1.addActionListener(this);
-		p2.add(b1);
-
-		p2.revalidate(); // 패널의 레이아웃(위치, 크기)을 다시 계산
-		p2.repaint();    // 변경된 내용을 화면에 다시 그림
-	}
-	// 초기화 클릭시 화면 자체를 다시 구성
-	private void initRecipeHeader() {
-		JLabel l4 = new JLabel(ts.t22());
-		JTextField f4 = new JTextField(15);
-		l4.setAlignmentX(Component.CENTER_ALIGNMENT);
-		f4.setMaximumSize(new Dimension(300, 28));
-		f4.setAlignmentX(Component.CENTER_ALIGNMENT);
-		p3.add(l4);
-		p3.add(f4);
-
-		p3.add(Box.createVerticalStrut(5));
-
-		JButton b4 = new JButton(ts.t18());
-		b4.setAlignmentX(Component.CENTER_ALIGNMENT);
-		b4.addActionListener(this);
-		p3.add(b4);
-
-		p3.add(Box.createVerticalStrut(10));
-	}
-	
-	@Override
-	public void actionPerformed(ActionEvent ae) { // ID중복체크 창의 AE
-		String s = ae.getActionCommand();
-//		 취소 버튼 이벤트 트리거
-		if (s.equals(ts.t15())) {
-			dispose();
-//			 저장 버튼 이벤트 트리거
-//		#Todo 1. 발주 저장 시 배열에 해당 발주 품목을 배열에 저장 
-		} else if (s.equals(ts.t16())) {
-			
-			food.add(f1.getText());
-			count.add(Integer.parseInt(f2.getText()));
-			g.add(f3.getText());
-			
-			updateJpanelP2();
-			System.out.println("food" + food);
-			System.out.println("count" + count);
-			System.out.println("g" + g);
-			
-//			 비우기 버튼 이벤트 트리거
-		} else if (s.equals(ts.t17())) {
-			f1.setText("");
-			f2.setText("");
-			f3.setText("");
-			
-			// 2. 레시피등록 패널 초기화
-			p3.removeAll();          // p3 안의 모든 컴포넌트(추가된 줄 포함) 제거
-			recipeFields.clear();    // 텍스트 필드 리스트 비우기 (다음 추가 시 다시 1번부터 시작)
-			initRecipeHeader();      // 상단 제목과 추가 버튼 다시 배치
-			p3.revalidate();         // 레이아웃 재계산
-			p3.repaint();            // 화면 다시 그리기
-		} else if (s.equals(ts.t18())) {
-			int rowIndex = recipeFields.size() + 1;
-
-			// JLabel과 JTextField 생성
-			JLabel numLabel = new JLabel(rowIndex + ". ");
-			JTextField newField = new JTextField(20);
-			// BoxLayout에서 텍스트 필드가 세로로 길게 늘어나는 현상 방지
-			newField.setMaximumSize(new Dimension(300, 28));
-			recipeFields.add(newField);
-
-			// 수평 Box로 "1. "과 텍스트 필드를 한 줄로 배치
-			Box rowBox = Box.createHorizontalBox();
-			rowBox.setAlignmentX(Component.CENTER_ALIGNMENT);
-			rowBox.add(numLabel);
-			rowBox.add(newField);
-
-			// p3에 추가 및 화면 갱신
-			p3.add(rowBox);
-			p3.add(Box.createVerticalStrut(5)); // 줄 간격 여백
-			p3.revalidate();
-			p3.repaint();
-		}
-//		물품 제거 리스트 제거 버튼
-		else if (s.equals(ts.t23())) {
-			// 체크된 항목 제거: 반드시 뒤(큰 인덱스)에서 앞으로 순회
-			// → 앞에서부터 지우면 뒤 요소들이 한 칸씩 당겨져서 인덱스가 어긋남
-			for (int i = radioList.size() - 1; i >= 0; i--) {
-				if (radioList.get(i).isSelected()) {
-					food.remove(i);   // List<String>   : remove(int index)
-					count.remove(i);  // List<Integer>  : i가 int 이므로 '인덱스' 삭제 (값 삭제 아님)
-					g.remove(i);
-				}
-			}
-			// 0 1 2 3 4 에서 하나를 지우면 ArrayList가 뒤 요소를 앞으로 당겨 0 1 2 3 이 됨
-
-			updateJpanelP2(); // 남은 데이터로 목록(라디오 버튼)을 다시 그림
-
-			System.out.println("food" + food);
-			System.out.println("count" + count);
-			System.out.println("g" + g);
-		}
-	}
-//	#Todo 2. 삭제 탭에서 제거시 배열에서 해당 배열 제거
-//	#Todo 3. 발주승인 버튼 클릭시 배열에 저장된 데이터 DB로 저장
-//	#Todo 4. Db 레시피 테이블에서 레시피 제거 기능 추가
+    // 취소/저장/비우기 버튼 클릭 이벤트를 처리하여 각 동작을 수행한다
+    @Override
+    public void actionPerformed(ActionEvent ae) {
+        String s = ae.getActionCommand();
+        if (s.equals(ts.t15())) {
+            dispose();
+        } else if (s.equals(ts.t16())) {
+            saveArraysAndClose();
+        } else if (s.equals(ts.t17())) {
+            stockRegisterPanel.clearInputs();
+            recipeRegisterPanel.resetPanel();
+            recipeDeletePanel.refreshList();
+        }
+    }
 }
