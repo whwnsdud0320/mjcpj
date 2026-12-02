@@ -590,19 +590,20 @@ public class StaffPosWin extends JFrame implements ActionListener {
             conn = DBConnection.getConnection();
             conn.setAutoCommit(false);   // 재고 차감 · SELL · SELL_DETAIL을 한 번에 (하나라도 실패하면 전부 취소)
 
-            // ① 장바구니 전체 재료 확인 후 차감 — 하나라도 부족하면 OutOfStockException (결제 전체 중단)
-            stockManager.checkAndDecreaseStock(conn, toMenuQtyMap(cart));
-
-            // ② 주문번호 발급 (동기화) 후 SELL 저장
+            // ① 주문번호 발급 (동기화) 후 SELL 저장
             int orderNo = orderNumber.getNextOrderNo();
             int sellId = sellDB.insertSellGetId(conn, staff.getStaffId(), null, orderNo, orderType,
                     total, card, cash, 0, "대기");
 
-            // ③ 메뉴별 SELL_DETAIL 저장
+            // ② 메뉴별 SELL_DETAIL 저장
             for (CartItem c : cart) {
                 sellDB.insertDetail(conn, sellId, c.menu.getMenuId(), c.qty, c.unitPrice,
                         c.temp, c.cupSize, c.shotCount);
             }
+
+            // ③ 장바구니 전체 재료 확인 후 차감 (SELL_DETAIL의 CUP_SIZE·SHOT_COUNT 반영, 부족 시 OutOfStockException으로 롤백)
+            stockManager.checkAndDecreaseStock(conn, sellId);
+
             conn.commit();
 
             // ④ 주문 대기열에 넣기 (생산자) → 수신 스레드가 깨어나 목록에 추가
@@ -642,14 +643,10 @@ public class StaffPosWin extends JFrame implements ActionListener {
 
         Connection conn = null;
         try {
-            List<SellDetail> details = sellDB.getDetails(s.getSellId());
-            Map<Integer, Integer> menuQty = new HashMap<>();
-            for (SellDetail d : details) menuQty.merge(d.getMenuId(), d.getQuantity(), Integer::sum);
-
             conn = DBConnection.getConnection();
             conn.setAutoCommit(false);
             sellDB.updatePayStatus(conn, s.getSellId(), "취소");
-            stockManager.restoreStock(conn, menuQty);
+            stockManager.restoreStock(conn, s.getSellId());
             stampManager.rollbackStamps(conn, s.getSellId());
             conn.commit();
 

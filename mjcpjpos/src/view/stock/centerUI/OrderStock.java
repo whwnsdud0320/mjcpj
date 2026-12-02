@@ -14,15 +14,18 @@ import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
 
+import shared.StockManager;
 import view.stock.PopUp;
 import view.stock.Refreshable;
 import view.stock.Stocklogic;
+import view.stock.POPUP.StockCartState;
 
 public class OrderStock extends JPanel implements ActionListener, Refreshable {
 	Stocklogic stockl = new Stocklogic();
     private final DefaultTableModel tableModel;
     private final JTable table;
-    
+    private StockManager sm;
+
     // PopUp에서 저장된 발주 항목을 테이블로 구성하고 발주 승인 버튼을 배치하여 초기화한다
     public OrderStock() {
 
@@ -64,33 +67,49 @@ public class OrderStock extends JPanel implements ActionListener, Refreshable {
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
         add(new JScrollPane(table), BorderLayout.CENTER);
-       
+
         JPanel p1 = new JPanel();
-        
+
         JButton b1 = new JButton();
         b1.setText("발주승인");
 
         b1.addActionListener(this);
-        
+
         JLabel l1 = new JLabel();
         l1.setText("총 발주 개수: " + supplycount);
-        
+
         p1.add(b1);
         p1.add(l1);
-        
+
         add(p1, BorderLayout.SOUTH);
-        
+
     }
-    
+
+    public OrderStock(StockManager sm) {
+        this();
+        this.sm = sm;
+    }
+
     // 발주승인 버튼 클릭 시 DB에 발주 데이터를 저장하고 테이블을 초기화한다
     @Override
     public void actionPerformed(ActionEvent ae) {
     	String s = ae.getActionCommand();
     	if(s.equalsIgnoreCase("발주승인")) {
-    		stockl.InsrtStockDB();
+    		if (sm != null) {
+    		    sm.processOrder(
+    		        StockCartState.getFood(),
+    		        StockCartState.getCategory(),
+    		        StockCartState.getG(),
+    		        StockCartState.getCount(),
+    		        StockCartState.getLCount()
+    		    );
+    		    StockCartState.clear();
+    		    view.stock.PopUp.clearSaved();
+    		} else {
+    		    stockl.InsrtStockDB();
+    		}
     		tableModel.setRowCount(0);
-    		
-            JOptionPane.showMessageDialog(this, "발주 품목이 성공적으로 발주 완료되었습니다.!");
+    		JOptionPane.showMessageDialog(this, "발주 품목이 성공적으로 발주 완료되었습니다.!");
     	}
     }
 

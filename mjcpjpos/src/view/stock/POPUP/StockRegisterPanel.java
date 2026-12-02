@@ -3,6 +3,7 @@ package view.stock.POPUP;
 import java.awt.FlowLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.util.regex.Pattern;
 
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -91,8 +92,26 @@ public class StockRegisterPanel extends JPanel implements ActionListener {
             JOptionPane.showMessageDialog(this, "물품명을 입력하세요.");
             return;
         }
+
+        // [A] 특수문자 검증
+        if (Pattern.compile("[^가-힣a-zA-Z0-9\\s\\-]").matcher(itemName.trim()).find()) {
+            JOptionPane.showMessageDialog(this, "품목명에 특수문자를 사용할 수 없습니다.");
+            return;
+        }
+
+        // STOCK DB에 동일 품목명이 존재하는지 확인
+        String trimmedName = itemName.trim();
+        for (int i = 1; i <= ts.stockCount(); i++) {
+            Object[] row = stockl.getTableRow(i);
+            if (row != null && row.length >= 2 && row[1] != null
+                    && row[1].toString().trim().equalsIgnoreCase(trimmedName)) {
+                JOptionPane.showMessageDialog(this, "이미 등록되어 있는 물품입니다.! 물품 자동추가로 등록해주세요.!");
+                return;
+            }
+        }
+
         if (cartState.isDuplicateFood(itemName)) {
-            JOptionPane.showMessageDialog(this, "'" + itemName + "'은(는) 이미 등록된 물품입니다.");
+            JOptionPane.showMessageDialog(this, "이미 등록되어 있는 물품입니다.! 물품 자동추가로 등록해주세요.!");
             return;
         }
 
@@ -102,6 +121,11 @@ public class StockRegisterPanel extends JPanel implements ActionListener {
             lc = Integer.parseInt(f5.getText().trim());
             if (qty <= 0) {
                 JOptionPane.showMessageDialog(this, "수량은 1 이상의 숫자를 입력하세요.");
+                return;
+            }
+            // [B] 안전재고 검증
+            if (lc <= 0) {
+                JOptionPane.showMessageDialog(this, "안전재고는 1 이상의 숫자를 입력하세요.");
                 return;
             }
         } catch (NumberFormatException ex) {
@@ -165,8 +189,8 @@ public class StockRegisterPanel extends JPanel implements ActionListener {
                 if (orderQty <= 0 && stockQty < minQty) {
                     orderQty = 1;
                 }
-                
-                
+
+
                 int lCount = (int) Math.ceil(minQty * multiplier);
                 if (lCount <= 0 && stockQty < minQty) {
                 	lCount = 1;

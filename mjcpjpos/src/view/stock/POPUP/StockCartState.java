@@ -30,10 +30,12 @@ public class StockCartState {
 
     // 장바구니에 동일한 품목명이 이미 존재하는지 확인하여 중복 여부를 반환한다
     public boolean isDuplicateFood(String itemName) {
-        if (itemName == null) {
-            return false;
+        if (itemName == null) return false;
+        String normalized = itemName.trim();
+        for (String existing : food) {
+            if (existing != null && existing.trim().equalsIgnoreCase(normalized)) return true;
         }
-        return food.contains(itemName);
+        return false;
     }
 
     // 장바구니에 담긴 품목명 목록을 반환한다
@@ -55,7 +57,7 @@ public class StockCartState {
     public static List<String> getCategory() {
         return category;
     }
-    
+
     // 장바구니에 담긴 각 품목의 최소 수량 목록을 반환한다
     public static List<Integer> getLCount() {
         return lCount;

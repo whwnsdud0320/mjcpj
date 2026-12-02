@@ -3,6 +3,8 @@ package db;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.util.ArrayList;
+import java.util.List;
 
 public class StockDB {
     DBConnection con = new DBConnection();
@@ -185,25 +187,47 @@ public class StockDB {
         }
     }
 
-    // 선택한 물품을 삭제하고 STOCK_ID 와 RECIPE.STOCK_ID 를 재정렬한다
+    // 재고 상태가 '부족'(QUANTITY <= SAFE_STOCK)인 품목의 [품목명, 보유수량, 최저수량] 목록 조회
+    public List<Object[]> getLowStockItems() {
+        List<Object[]> list = new ArrayList<>();
+        String sql = "SELECT ITEM_NAME, QUANTITY, SAFE_STOCK "
+                   + "FROM STOCK WHERE QUANTITY <= SAFE_STOCK "
+                   + "ORDER BY STOCK_ID ASC";
+        try (Connection conn = con.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql);
+             ResultSet rs = pstmt.executeQuery()) {
+            while (rs.next()) {
+                list.add(new Object[]{
+                    rs.getString("ITEM_NAME"),
+                    rs.getInt("QUANTITY"),
+                    rs.getInt("SAFE_STOCK")
+                });
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return list;
+    }
+
+    public boolean isUsedInRecipe(int stockId) {
+        String sql = "SELECT COUNT(*) FROM RECIPE WHERE STOCK_ID = ?";
+        try (Connection conn = con.getConnection();
+             PreparedStatement p = conn.prepareStatement(sql)) {
+            p.setInt(1, stockId);
+            try (ResultSet rs = p.executeQuery()) {
+                if (rs.next()) return rs.getInt(1) > 0;
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return false;
+    }
+
+    // 선택한 물품을 DB에서 삭제한다 (레시피 사용 중인 경우 호출하지 말 것)
     public boolean deleteStockTable(int stockId) {
         try (Connection conn = con.getConnection()) {
-
-            // FK 검사 비활성화 (ID 재정렬 중 일시적 불일치 허용)
-            try (PreparedStatement p = conn.prepareStatement("SET FOREIGN_KEY_CHECKS = 0")) {
-                p.execute();
-            }
-
             conn.setAutoCommit(false);
             try {
-                // 1. 해당 재고를 참조하는 레시피 행 삭제
-                try (PreparedStatement p = conn.prepareStatement(
-                        "DELETE FROM RECIPE WHERE STOCK_ID = ?")) {
-                    p.setInt(1, stockId);
-                    p.executeUpdate();
-                }
-
-                // 2. 재고 행 삭제
                 int affected;
                 try (PreparedStatement p = conn.prepareStatement(
                         "DELETE FROM STOCK WHERE STOCK_ID = ?")) {
@@ -214,49 +238,14 @@ public class StockDB {
                     conn.rollback();
                     return false;
                 }
-
-                // 3. 삭제된 ID 이후의 RECIPE.STOCK_ID 를 1씩 당김
-                try (PreparedStatement p = conn.prepareStatement(
-                        "UPDATE RECIPE SET STOCK_ID = STOCK_ID - 1 WHERE STOCK_ID > ?")) {
-                    p.setInt(1, stockId);
-                    p.executeUpdate();
-                }
-
-                // 4. 삭제된 ID 이후의 STOCK.STOCK_ID 를 1씩 당김
-                try (PreparedStatement p = conn.prepareStatement(
-                        "UPDATE STOCK SET STOCK_ID = STOCK_ID - 1 WHERE STOCK_ID > ?")) {
-                    p.setInt(1, stockId);
-                    p.executeUpdate();
-                }
-
                 conn.commit();
                 return true;
-
             } catch (Exception e) {
                 conn.rollback();
                 throw e;
             } finally {
                 conn.setAutoCommit(true);
-
-                // FK 검사 재활성화
-                try (PreparedStatement p = conn.prepareStatement("SET FOREIGN_KEY_CHECKS = 1")) {
-                    p.execute();
-                }
-
-                // AUTO_INCREMENT 를 현재 최대값 + 1 로 재설정
-                try (PreparedStatement p = conn.prepareStatement(
-                        "SELECT COALESCE(MAX(STOCK_ID), 0) + 1 FROM STOCK");
-                     ResultSet rs = p.executeQuery()) {
-                    if (rs.next()) {
-                        int nextId = rs.getInt(1);
-                        try (PreparedStatement alt = conn.prepareStatement(
-                                "ALTER TABLE STOCK AUTO_INCREMENT = " + nextId)) {
-                            alt.execute();
-                        }
-                    }
-                }
             }
-
         } catch (Exception e) {
             e.printStackTrace();
             return false;

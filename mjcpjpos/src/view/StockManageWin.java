@@ -10,6 +10,6 @@ import view.stock.order;
 public class StockManageWin extends JPanel {
     public StockManageWin(StockManager sm) {
         setLayout(new BorderLayout());
-        add(new order(), BorderLayout.CENTER);
+        add(new order(sm), BorderLayout.CENTER);
     }
 }

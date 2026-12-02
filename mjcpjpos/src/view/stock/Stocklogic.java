@@ -119,6 +119,10 @@ public class Stocklogic {
         return sd.editStockTable(itemName.trim(), category, quantity, safeStock, unit, stockId);
     }
 
+    public boolean isUsedInRecipe(int stockId) {
+        return sd.isUsedInRecipe(stockId);
+    }
+
     // 주어진 재고 ID에 해당하는 품목을 DB에서 삭제하고 성공 여부를 반환한다
     public boolean deleteStock(int stockId) {
         if (stockId <= 0) {

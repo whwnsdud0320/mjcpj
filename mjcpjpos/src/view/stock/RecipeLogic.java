@@ -1,6 +1,7 @@
 package view.stock;
 
 import java.util.List;
+import java.util.Map;
 
 import db.RecipeDB;
 
@@ -19,6 +20,25 @@ public class RecipeLogic {
             return false;
         }
 
+        return saveRecipeItems(menuId, rawIngredients);
+    }
+
+    // 기존 MENU 테이블에 등록된 메뉴명과 재료 목록을 받아 레시피를 DB에 저장하고 성공 여부를 반환한다
+    public boolean saveRecipe(String menuName, List<String> rawIngredients) {
+        if (menuName == null || menuName.isBlank() || rawIngredients == null || rawIngredients.isEmpty()) {
+            return false;
+        }
+
+        int menuId = recipeDB.findMenuIdByName(menuName.trim());
+        if (menuId <= 0) {
+            return false;
+        }
+
+        return saveRecipeItems(menuId, rawIngredients);
+    }
+
+    // MENU_ID에 해당하는 재료 목록을 파싱하여 RECIPE 테이블에 저장한다
+    private boolean saveRecipeItems(int menuId, List<String> rawIngredients) {
         int savedCount = 0;
         for (String raw : rawIngredients) {
             if (raw == null || raw.isBlank()) {
@@ -53,6 +73,16 @@ public class RecipeLogic {
     // DB에서 모든 레시피 이름 목록을 불러와 반환한다
     public List<String> loadRecipeNames() {
         return recipeDB.getAllRecipeNames();
+    }
+
+    // MENU 테이블에 등록된 메뉴 중 RECIPE 테이블에 없는 메뉴명 목록을 불러와 반환한다
+    public List<String> loadUnregisteredMenuNames() {
+        return recipeDB.getUnregisteredRecipeMenuNames();
+    }
+
+    // STOCK 테이블에 등록된 물품명과 단위(UNIT) 매핑을 불러와 반환한다
+    public Map<String, String> loadStockItemUnits() {
+        return recipeDB.getStockItemUnits();
     }
 
     // 전달된 레시피 이름 목록에 해당하는 레시피를 DB에서 삭제하고 성공 여부를 반환한다

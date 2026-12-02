@@ -4,7 +4,9 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class RecipeDB {
     DBConnection con = new DBConnection();
@@ -338,6 +340,50 @@ public class RecipeDB {
             e.printStackTrace();
         }
         return list;
+    }
+
+    // MENU 테이블에 있으나 RECIPE 테이블에 등록되지 않은 메뉴명 목록 조회
+    public List<String> getUnregisteredRecipeMenuNames() {
+        List<String> list = new ArrayList<>();
+        String sql = "SELECT m.MENU_NAME "
+                   + "FROM MENU m "
+                   + "WHERE NOT EXISTS ("
+                   + "    SELECT 1 FROM RECIPE r WHERE r.MENU_ID = m.MENU_ID"
+                   + ") "
+                   + "ORDER BY m.MENU_NAME ASC";
+        try (Connection conn = con.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql);
+             ResultSet rs = pstmt.executeQuery()) {
+            while (rs.next()) {
+                String name = rs.getString("MENU_NAME");
+                if (name != null && !name.isBlank()) {
+                    list.add(name);
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return list;
+    }
+
+    // STOCK 테이블에 등록된 물품명(ITEM_NAME)과 단위(UNIT) 매핑 조회
+    public Map<String, String> getStockItemUnits() {
+        Map<String, String> map = new LinkedHashMap<>();
+        String sql = "SELECT ITEM_NAME, UNIT FROM STOCK ORDER BY ITEM_NAME ASC";
+        try (Connection conn = con.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql);
+             ResultSet rs = pstmt.executeQuery()) {
+            while (rs.next()) {
+                String name = rs.getString("ITEM_NAME");
+                String unit = rs.getString("UNIT");
+                if (name != null && !name.isBlank()) {
+                    map.put(name, unit == null ? "" : unit.trim());
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return map;
     }
 
     // 선택한 메뉴명들의 레시피 행들을 RECIPE 테이블에서 일괄 삭제

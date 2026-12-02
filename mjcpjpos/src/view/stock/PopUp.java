@@ -56,6 +56,14 @@ public class PopUp extends JDialog implements ActionListener {
         tbp.addTab(ts.t10(), recipeRegisterPanel);   // 탭 2: 레시피 등록
         tbp.addTab(ts.t11(), recipeDeletePanel);     // 탭 3: 레시피 삭제
         tbp.setSelectedIndex(initialTab);
+        tbp.addChangeListener(e -> {
+            int idx = tbp.getSelectedIndex();
+            if (idx == 2) {
+                recipeRegisterPanel.refreshMenuList();
+            } else if (idx == 3) {
+                recipeDeletePanel.loadFromDB();
+            }
+        });
 
         add(tbp, BorderLayout.CENTER);
 
@@ -76,6 +84,7 @@ public class PopUp extends JDialog implements ActionListener {
 
     // 이전에 저장된 장바구니 항목을 CartState에 복원하여 팝업 재진입 시 데이터를 유지한다
     private void restoreSavedItemsToCart() {
+        StockCartState.clear();
         for (int i = 0; i < savedFood.size(); i++) {
             String itemName = savedFood.get(i);
             int qty = (i < savedCount.size()) ? savedCount.get(i) : 0;
@@ -120,7 +129,7 @@ public class PopUp extends JDialog implements ActionListener {
     public static int getSavedFoodCount() {
         return savedFood.size();
     }
-    
+
     // 저장된 장바구니에서 i번째 품목의 최소 발주 수량을 반환한다
     public static int getSavedlCount(int i) {
     	return savedlCount.get(i);

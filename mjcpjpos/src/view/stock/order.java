@@ -13,8 +13,10 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 
+import shared.StockManager;
 import view.stock.centerUI.AllRecipe;
 import view.stock.centerUI.AllStock;
+import view.stock.centerUI.LowStockGraphPanel;
 import view.stock.centerUI.OrderStock;
 import view.stock.centerUI.RemoveStock;
 
@@ -187,7 +189,7 @@ class FlowLayoutSouthUp extends JPanel implements ActionListener {
         JButton b3 = new JButton(ts.t14());
         b3.addActionListener(this);
         add(b3);
-        
+
         JButton b4 = new JButton(ts.t13());
         b4.addActionListener(this);
         add(b4);
@@ -226,6 +228,7 @@ class GrideLayoutCenter extends JPanel {
     private OrderStock orderstock;
     private AllRecipe allrecipe;
     private RemoveStock removestock;
+    private StockManager sm;
 
     // BorderLayout 기반으로 중앙 콘텐츠 영역과 상단 요약 패널을 배치하는 패널을 초기화한다
     GrideLayoutCenter() {
@@ -235,19 +238,27 @@ class GrideLayoutCenter extends JPanel {
         setLayout(new BorderLayout());
 
         JPanel p1 = new JPanel();
-        JPanel p2 = new JPanel();
+        LowStockGraphPanel lowStockGraph = new LowStockGraphPanel();
+        RefreshManager.registerSide(lowStockGraph);
+
         p3 = new JPanel();
 
         p1.setBackground(cs.getBeige());
-        p2.setBackground(cs.getBeige());
 
         p3.setLayout(new BorderLayout());
         p3.setBackground(cs.getWhite());
 
         add(g1, BorderLayout.NORTH);
         add(p1, BorderLayout.WEST);
-        add(p2, BorderLayout.EAST);
+        add(lowStockGraph, BorderLayout.EAST);
         add(p3, BorderLayout.CENTER);
+
+        addAllStockBorderLayout();
+    }
+
+    GrideLayoutCenter(StockManager sm) {
+        this();
+        this.sm = sm;
     }
 
     // 현재 등록된 AllStock 인스턴스를 반환한다
@@ -274,14 +285,14 @@ class GrideLayoutCenter extends JPanel {
     // 중앙 패널에 OrderStock(발주 승인 목록) 화면을 새로 생성하여 표시한다
     public void addOrderStockBorderLayout() {
         p3.removeAll();
-        orderstock = new OrderStock();
+        orderstock = new OrderStock(sm);
         RefreshManager.register(orderstock);
         orderstock.setVisible(true);
         p3.add(orderstock, BorderLayout.CENTER);
         p3.revalidate();
         p3.repaint();
     }
-    
+
     // 현재 등록된 AllRecipe 인스턴스를 반환한다
     public AllRecipe getAllRecipe() {
     	return allrecipe;
@@ -297,7 +308,7 @@ class GrideLayoutCenter extends JPanel {
         p3.revalidate();
         p3.repaint();
     }
-    
+
     // 현재 등록된 RemoveStock 인스턴스를 반환한다
     public RemoveStock getRemoveStock() {
     	return removestock;
@@ -338,6 +349,24 @@ public class order extends JPanel {
 
         g1.setBackground(cs.getBeige());
 
+        add(g1, BorderLayout.NORTH);
+        add(g3, BorderLayout.CENTER);
+        add(p1, BorderLayout.SOUTH);
+    }
+
+    public order(StockManager sm) {
+        ColorSettings cs = new ColorSettings();
+        setBackground(cs.getBeige());
+        setLayout(new BorderLayout());
+        GirdeLayoutUp g1 = new GirdeLayoutUp();
+        GrideLayoutCenter g3 = new GrideLayoutCenter(sm);
+        JPanel p1 = new JPanel();
+        p1.setLayout(new GridLayout(2, 1));
+        GirdeLayoutSouth g2 = new GirdeLayoutSouth();
+        FlowLayoutSouthUp f1 = new FlowLayoutSouthUp(g3);
+        p1.add(f1);
+        p1.add(g2);
+        g1.setBackground(cs.getBeige());
         add(g1, BorderLayout.NORTH);
         add(g3, BorderLayout.CENTER);
         add(p1, BorderLayout.SOUTH);

@@ -205,8 +205,25 @@ public class RemoveStock extends JPanel implements ActionListener, Refreshable {
 
         try {
             String itemName = String.valueOf(tableModel2.getValueAt(0, 1));
+
+            // [A] 특수문자 검증
+            if (Pattern.compile("[^가-힣a-zA-Z0-9\\s\\-]").matcher(itemName.trim()).find()) {
+                JOptionPane.showMessageDialog(this, "품목명에 특수문자를 사용할 수 없습니다.");
+                return;
+            }
+
+            // [B] 보유수량 및 최저수량 검증
             int quantity = Integer.parseInt(String.valueOf(tableModel2.getValueAt(0, 2)).trim());
+            if (quantity <= 0) {
+                JOptionPane.showMessageDialog(this, "보유수량은 1 이상의 숫자를 입력하세요.");
+                return;
+            }
             int safeStock = Integer.parseInt(String.valueOf(tableModel2.getValueAt(0, 3)).trim());
+            if (safeStock <= 0) {
+                JOptionPane.showMessageDialog(this, "최저수량은 1 이상의 숫자를 입력하세요.");
+                return;
+            }
+
             String unit = String.valueOf(tableModel2.getValueAt(0, 4));
             String category = String.valueOf(tableModel2.getValueAt(0, 6));
 
@@ -236,9 +253,18 @@ public class RemoveStock extends JPanel implements ActionListener, Refreshable {
         }
 
         String itemName = String.valueOf(tableModel2.getValueAt(0, 1));
+
+        if (stockl.isUsedInRecipe(selectedStockId)) {
+            JOptionPane.showMessageDialog(this,
+                    "[" + itemName + "] 품목은 레시피에서 사용 중이므로 삭제할 수 없습니다.\n레시피에서 먼저 제거해 주세요.",
+                    "삭제 불가",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
         int confirm = JOptionPane.showConfirmDialog(
                 this,
-                "[" + itemName + "] 물품을 삭제하면 연결된 레시피 항목도 함께 삭제됩니다.\n정말 DB에서 삭제하시겠습니까?",
+                "[" + itemName + "] 물품을 DB에서 삭제하시겠습니까?",
                 "물품 제거",
                 JOptionPane.YES_NO_OPTION
         );
