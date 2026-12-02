@@ -1,13 +1,13 @@
-package mjcpjpos.owner.order.centerUI;
+package view.stock.centerUI;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 
 import db.RecipeDB;
-import mjcpjpos.owner.order.PopUp;
-import mjcpjpos.owner.order.RecipeLogic;
-import mjcpjpos.owner.order.Refreshable;
-import mjcpjpos.owner.order.TextSettings;
+import view.stock.PopUp;
+import view.stock.RecipeLogic;
+import view.stock.Refreshable;
+import view.stock.TextSettings;
 
 import java.awt.*;
 import java.awt.event.MouseAdapter;

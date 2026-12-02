@@ -1,4 +1,4 @@
-package mjcpjpos.owner.order;
+package view.stock;
 
 import java.awt.BorderLayout;
 import java.awt.event.ActionEvent;
@@ -12,11 +12,11 @@ import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 
-import mjcpjpos.owner.order.POPUP.RecipeDeletePanel;
-import mjcpjpos.owner.order.POPUP.RecipeRegisterPanel;
-import mjcpjpos.owner.order.POPUP.StockCartState;
-import mjcpjpos.owner.order.POPUP.StockDeletePanel;
-import mjcpjpos.owner.order.POPUP.StockRegisterPanel;
+import view.stock.POPUP.RecipeDeletePanel;
+import view.stock.POPUP.RecipeRegisterPanel;
+import view.stock.POPUP.StockCartState;
+import view.stock.POPUP.StockDeletePanel;
+import view.stock.POPUP.StockRegisterPanel;
 
 public class PopUp extends JDialog implements ActionListener {
     private static List<String> savedFood = new ArrayList<>();

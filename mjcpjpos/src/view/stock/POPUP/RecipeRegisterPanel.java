@@ -1,4 +1,4 @@
-package mjcpjpos.owner.order.POPUP;
+package view.stock.POPUP;
 
 import java.awt.Component;
 import java.awt.Dimension;
@@ -16,8 +16,8 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 
-import mjcpjpos.owner.order.RecipeLogic;
-import mjcpjpos.owner.order.TextSettings;
+import view.stock.RecipeLogic;
+import view.stock.TextSettings;
 
 public class RecipeRegisterPanel extends JPanel implements ActionListener {
     private static final String ADD_ROW_CMD = "ADD_RECIPE_ROW";

@@ -1,4 +1,4 @@
-package mjcpjpos.owner.order;
+package view.stock;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -13,10 +13,10 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 
-import mjcpjpos.owner.order.centerUI.AllRecipe;
-import mjcpjpos.owner.order.centerUI.AllStock;
-import mjcpjpos.owner.order.centerUI.OrderStock;
-import mjcpjpos.owner.order.centerUI.RemoveStock;
+import view.stock.centerUI.AllRecipe;
+import view.stock.centerUI.AllStock;
+import view.stock.centerUI.OrderStock;
+import view.stock.centerUI.RemoveStock;
 
 
 		//TODO 레시피 등록, 제거 기능 만들기

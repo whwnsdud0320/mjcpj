@@ -1,4 +1,4 @@
-package mjcpjpos.owner.order.POPUP;
+package view.stock.POPUP;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -18,8 +18,8 @@ import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
 
-import mjcpjpos.owner.order.RecipeLogic;
-import mjcpjpos.owner.order.TextSettings;
+import view.stock.RecipeLogic;
+import view.stock.TextSettings;
 
 public class RecipeDeletePanel extends JPanel implements ActionListener {
     private static final String DELETE_RECIPE_CMD = "DELETE_SELECTED_RECIPE";

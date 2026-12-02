@@ -1,4 +1,4 @@
-package mjcpjpos.owner.order.centerUI;
+package view.stock.centerUI;
 
 import java.awt.BasicStroke;
 import java.awt.Color;

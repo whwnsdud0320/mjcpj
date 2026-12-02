@@ -1,4 +1,4 @@
-package mjcpjpos.owner.order.centerUI;
+package view.stock.centerUI;
 
 import java.awt.BorderLayout;
 import java.awt.Dimension;
@@ -25,10 +25,10 @@ import javax.swing.RowFilter;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
 
-import mjcpjpos.owner.order.ColorSettings;
-import mjcpjpos.owner.order.Refreshable;
-import mjcpjpos.owner.order.Stocklogic;
-import mjcpjpos.owner.order.TextSettings;
+import view.stock.ColorSettings;
+import view.stock.Refreshable;
+import view.stock.Stocklogic;
+import view.stock.TextSettings;
 
 public class RemoveStock extends JPanel implements ActionListener, Refreshable {
     private static final String ALL_OPTION = "전체";

@@ -1,4 +1,4 @@
-package mjcpjpos.owner.order;
+package view.stock;
 
 import java.util.List;
 

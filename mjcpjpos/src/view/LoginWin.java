@@ -4,6 +4,7 @@ import javax.swing.*;
 import shared.*;
 import db.StaffDB;
 import model.Staff;
+import thread.LoginLockTimer;                 // [추가] 로그인 잠금 스레드
 import java.awt.*;
 
 public class LoginWin extends JFrame {
@@ -11,6 +12,8 @@ public class LoginWin extends JFrame {
     private JPasswordField txtPass;
     private JButton btnLogin;
     private JLabel lblStatus;
+    private int failCount = 0;                // [추가] 연속으로 틀린 횟수
+    private static final int MAX_FAIL = 3;    // [추가] 잠금 기준 횟수
 
     public LoginWin(OrderBuffer ob, OrderNumber on, StockManager sm, StampManager stm, CallBoard cb) {
         setTitle("스마트 카페 - 공통 로그인");
@@ -61,6 +64,7 @@ public class LoginWin extends JFrame {
     }
 
     private void processLogin(OrderBuffer ob, OrderNumber on, StockManager sm, StampManager stm, CallBoard cb) {
+        if (!btnLogin.isEnabled()) return;    // [추가] 잠금 중에는 엔터 키 로그인도 막는다
         try {
             int staffId = Integer.parseInt(txtId.getText().trim());
             String password = new String(txtPass.getPassword());
@@ -71,6 +75,7 @@ public class LoginWin extends JFrame {
                     JOptionPane.showMessageDialog(this, "퇴사 처리된 직원 계정입니다.");
                     return;
                 }
+                failCount = 0;                // [추가] 성공하면 틀린 횟수 초기화
                 dispose();
                 if ("ADMIN".equals(staff.getRole())) {
                     new AdminWin(ob, on, sm, stm, cb).setVisible(true);
@@ -78,10 +83,25 @@ public class LoginWin extends JFrame {
                     new StaffPosWin(ob, on, sm, stm, cb, staff).setVisible(true);
                 }
             } else {
-                JOptionPane.showMessageDialog(this, "사원번호 또는 비밀번호가 일치하지 않습니다.");
+                loginFailed();                // [변경] 틀린 횟수 세기 + 3회면 잠금
             }
         } catch (NumberFormatException ex) {
             JOptionPane.showMessageDialog(this, "사원번호를 올바른 숫자로 입력하세요.");
+        }
+    }
+
+    // [추가] 로그인 실패 처리 : 틀린 횟수 표시, 3번째면 30초 잠금 스레드 시작
+    private void loginFailed() {
+        failCount++;
+        txtPass.setText("");
+        if (failCount >= MAX_FAIL) {
+            failCount = 0;
+            JOptionPane.showMessageDialog(this,
+                    "비밀번호를 3번 틀렸습니다. 30초 동안 로그인할 수 없습니다.");
+            new LoginLockTimer(btnLogin, lblStatus).start();
+        } else {
+            JOptionPane.showMessageDialog(this,
+                    "사원번호 또는 비밀번호가 일치하지 않습니다 (" + failCount + "/" + MAX_FAIL + ")");
         }
     }
 }

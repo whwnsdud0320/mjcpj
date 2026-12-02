@@ -1,4 +1,4 @@
-package mjcpjpos.owner.order.POPUP;
+package view.stock.POPUP;
 
 import java.util.ArrayList;
 import java.util.List;

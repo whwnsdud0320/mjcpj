@@ -1,4 +1,4 @@
-package mjcpjpos.owner.order.POPUP;
+package view.stock.POPUP;
 
 import java.awt.FlowLayout;
 import java.awt.event.ActionEvent;
@@ -11,8 +11,8 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 
-import mjcpjpos.owner.order.Stocklogic;
-import mjcpjpos.owner.order.TextSettings;
+import view.stock.Stocklogic;
+import view.stock.TextSettings;
 
 public class StockRegisterPanel extends JPanel implements ActionListener {
     private static final String AUTO_REGISTER_CMD = "AUTO_REGISTER_LOW_STOCK";

@@ -1,4 +1,4 @@
-package mjcpjpos.owner.order.POPUP;
+package view.stock.POPUP;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -17,7 +17,7 @@ import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
 
-import mjcpjpos.owner.order.TextSettings;
+import view.stock.TextSettings;
 
 public class StockDeletePanel extends JPanel implements ActionListener {
     private static final String REMOVE_STOCK_CMD = "REMOVE_SELECTED_STOCK";

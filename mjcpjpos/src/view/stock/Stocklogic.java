@@ -1,11 +1,11 @@
-package mjcpjpos.owner.order;
+package view.stock;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import db.StockDB;
-import mjcpjpos.owner.order.POPUP.StockCartState;
+import view.stock.POPUP.StockCartState;
 
 public class Stocklogic {
     TextSettings ts = new TextSettings();
@@ -108,7 +108,7 @@ public class Stocklogic {
 
         // 발주 완료 후 장바구니 데이터 초기화
         StockCartState.clear();
-        mjcpjpos.owner.order.PopUp.clearSaved();
+        view.stock.PopUp.clearSaved();
     }
 
     // 주어진 재고 ID의 품목 정보를 수정하고 성공 여부를 반환한다

@@ -1,4 +1,4 @@
-package mjcpjpos.owner.order.centerUI;
+package view.stock.centerUI;
 
 import java.awt.BorderLayout;
 import java.awt.event.ActionEvent;
@@ -13,9 +13,10 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
-import mjcpjpos.owner.order.PopUp;
-import mjcpjpos.owner.order.Refreshable;
-import mjcpjpos.owner.order.Stocklogic;
+
+import view.stock.PopUp;
+import view.stock.Refreshable;
+import view.stock.Stocklogic;
 
 public class OrderStock extends JPanel implements ActionListener, Refreshable {
 	Stocklogic stockl = new Stocklogic();
