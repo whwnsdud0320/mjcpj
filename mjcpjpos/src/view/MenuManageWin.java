@@ -26,7 +26,7 @@ public class MenuManageWin extends JPanel implements ActionListener {
     private Vector<Integer> orderQtys = new Vector<>();
     private Vector<Integer> orderTotals = new Vector<>();
 
-    public manu() {
+    public MenuManageWin() {
         setBackground(Color.WHITE);
         setLayout(new BorderLayout(10, 10));
 
