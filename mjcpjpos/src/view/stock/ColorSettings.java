@@ -5,7 +5,7 @@ import java.awt.Color;
 public class ColorSettings {
 	
 	// 베이지색(0xEEE7DA)을 반환한다
-	public Color getBeige () { return new Color(0xEEE7DA); }
+	public Color getBeige () { return new Color(0xFFFFFF); }
 	// 흰색(0xFFFFFF)을 반환한다
 	public Color getWhite () { return new Color(0xFFFFFF); }
 	// 검정색(0x202020)을 반환한다

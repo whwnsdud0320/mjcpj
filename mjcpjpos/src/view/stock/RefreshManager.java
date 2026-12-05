@@ -19,6 +19,7 @@ public class RefreshManager {
     public static void refresh() {
         if (currentView != null) {
             currentView.refresh();
+            sideView.refresh();
         }
         if (sideView != null) {
             sideView.refresh();
