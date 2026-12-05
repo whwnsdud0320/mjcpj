@@ -5,9 +5,6 @@ import java.util.function.IntConsumer;
 import javax.swing.*;
 import shared.CallBoard;
 
-// 호출 번호 표시 스레드 (생산자-소비자의 "소비자")
-// - POS [제조 완료](생산자)가 CallBoard.callOrder() 후 notifyAll() 하면
-// - getCallOrder()에서 번호를 꺼내 Swing 화면, 최근 호출 목록, 리스너에 알린다
 public class CallDisplay extends Thread {
     private static final int MAX_RECENT_CALLS = 5;
     private static final long DISPLAY_DURATION_MS = 3000L;
