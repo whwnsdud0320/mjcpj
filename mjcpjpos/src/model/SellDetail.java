@@ -4,7 +4,8 @@ package model;
 public class SellDetail {
     private int detailId, sellId, menuId, quantity, unitPrice, subTotal, shotCount;
     private String temp, cupSize;
-    private String menuName = "";   // 화면 표시용 (MENU 테이블과 조인해서 채움)
+    private String menuName = "";
+    private String optionText = "";   // [추가 12/3 조준영] 사이즈·얼음·펄 등 옵션 글자 (OPTION_TEXT)   // 화면 표시용 (MENU 테이블과 조인해서 채움)
 
     public SellDetail(int detailId, int sellId, int menuId, int quantity, int unitPrice, int subTotal, String temp, String cupSize, int shotCount) {
         this.detailId = detailId;
@@ -30,4 +31,8 @@ public class SellDetail {
 
     public String getMenuName() { return menuName; }
     public void setMenuName(String menuName) { this.menuName = menuName; }
+
+    // [추가 12/3 조준영]
+    public String getOptionText() { return optionText; }
+    public void setOptionText(String optionText) { this.optionText = optionText == null ? "" : optionText; }
 }

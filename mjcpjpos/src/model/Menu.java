@@ -18,4 +18,7 @@ public class Menu {
     public String getMenuName() { return menuName; }
     public int getPrice() { return price; }
     public boolean isSoldOut() { return isSoldOut; }
+    // [추가 12/3 조준영] 옵션 창에서 카테고리·시즌(MD 상품 여부)을 알기 위해
+    public int getCategoryId() { return categoryId; }
+    public String getSeasonType() { return seasonType; }
 }

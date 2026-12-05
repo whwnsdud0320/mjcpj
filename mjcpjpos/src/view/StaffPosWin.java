@@ -35,6 +35,15 @@ import thread.PosClock;
 //  스레드 : OrderReceiver(주문 수신, wait·notifyAll), PosClock(시계, Runnable)
 //  DB     : SELL·SELL_DETAIL 조회·삽입·수정, ATTENDANCE 삽입·수정·삭제,
 //           STAFF·CATEGORY·MENU·RECIPE 조회, STOCK 수정, CUSTOMER 수정, STAMP_LOG 조회·삽입
+//
+//  [추가 12/3 조준영 · 보너스 기능]
+//   ① 주문 대기 시간 경고 : '경과' 열 + 5분 넘으면 노란색, 10분 넘으면 빨간색 (PosClock이 1초마다 갱신)
+//   ② 대기·제조 중 건수 표시 : 도구 막대 오른쪽에 "대기 n건 · 제조 중 n건"
+//   ③ 영수증 : 결제 후 자동 표시, [영수증 재출력], 텍스트 파일 저장 (ReceiptDialog)
+//   ④ 마감 정산 : 오늘 매출·결제 수단별 합계·메뉴 TOP5·시재 차액 계산 (DailyCloseDialog)
+//   ⑤ 장바구니 편집 : 고른 줄 [+1] [-1] [선택 삭제]
+//   ⑥ 단축키 : F1 제조 시작, F2 제조 완료, F5 새로고침, F7 영수증, F9 결제, F12 마감 정산, Esc 주문 비우기
+//   ⑦ [새로고침] 때 메뉴판도 다시 읽기 → 관리자가 바꾼 품절·가격이 바로 반영
 // ============================================================
 public class StaffPosWin extends JFrame implements ActionListener {
 
@@ -88,16 +97,37 @@ public class StaffPosWin extends JFrame implements ActionListener {
     private static final String CMD_ALL_CARD = "전액 카드";
     private static final String CMD_LOGOUT = "로그아웃";
     private static final String CMD_EXIT = "종료";
+    // [추가 12/3 조준영 · 보너스]
+    private static final String CMD_RECEIPT = "영수증 재출력";
+    private static final String CMD_CLOSE = "마감 정산";
+    private static final String CMD_CART_PLUS = "+1";
+    private static final String CMD_CART_MINUS = "-1";
+    private static final String CMD_CART_DEL = "선택 삭제";
+
+    // [추가 12/3 조준영 · 보너스] 주문 대기 경고 기준 (분)
+    private static final int WARN_MIN = 5;     // 노란색
+    private static final int LATE_MIN = 10;    // 빨간색
+    private static final int COL_ELAPSED = 6;  // '경과' 열 번호
+    private JLabel lblCount;                   // 대기·제조 중 건수
+    private JSplitPane split;                  // 새로고침 때 메뉴판을 바꿔 끼우기 위해 필드로
 
     // 장바구니 한 줄
     private static class CartItem {
         Menu menu;
         int qty, unitPrice, shotCount;
         String temp, cupSize;
+        String optionText = "";   // [추가 12/3 조준영] 사이즈·얼음·펄 등 옵션 글자
 
         CartItem(Menu menu, int qty, String temp, String cupSize, int shotCount, int unitPrice) {
             this.menu = menu; this.qty = qty; this.temp = temp;
             this.cupSize = cupSize; this.shotCount = shotCount; this.unitPrice = unitPrice;
+        }
+
+        // [추가 12/3 조준영] 장바구니·주문 요약에 보일 이름 : 아메리카노(ICE · 라지, 샷+1)
+        String label() {
+            String t = "NONE".equals(temp) ? "" : temp;
+            String o = optionText.isEmpty() ? t : (t.isEmpty() ? optionText : t + " · " + optionText);
+            return o.isEmpty() ? menu.getMenuName() : menu.getMenuName() + "(" + o + ")";
         }
         int subTotal() { return unitPrice * qty; }
     }
@@ -122,7 +152,8 @@ public class StaffPosWin extends JFrame implements ActionListener {
         JPanel center = new JPanel(new BorderLayout(0, 8));
         center.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         center.add(createQueuePanel(), BorderLayout.NORTH);
-        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, createMenuBoard(), createPayPanel());
+        split = new JSplitPane(   // [수정 12/3 조준영] 지역 변수 → 필드 (새로고침 때 메뉴판 교체)
+                JSplitPane.HORIZONTAL_SPLIT, createMenuBoard(), createPayPanel());
         split.setDividerLocation(560);
         center.add(split, BorderLayout.CENTER);
         add(center, BorderLayout.CENTER);
@@ -144,7 +175,8 @@ public class StaffPosWin extends JFrame implements ActionListener {
         // 스레드 시작
         receiver = new OrderReceiver(orderBuffer, this);
         receiver.start();
-        clockThread = new Thread(new PosClock(lblClock));
+        // [수정 12/3 조준영 · 보너스] 시계가 1초마다 주문 경과 시간도 갱신
+        clockThread = new Thread(new PosClock(lblClock, this::updateElapsed));
         clockThread.start();
     }
 
@@ -160,16 +192,40 @@ public class StaffPosWin extends JFrame implements ActionListener {
             if (s.equals(CMD_EXIT)) mFile.addSeparator();
             JMenuItem mi = new JMenuItem(s);
             mi.addActionListener(this);
+            if (s.equals(CMD_REFRESH)) mi.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0));   // [추가 12/3 조준영]
             mFile.add(mi);
         }
         bar.add(mFile);
+
+        // [추가 12/3 조준영 · 보너스] 주문 메뉴 + 단축키 (KeyStroke)
+        JMenu mOrder = new JMenu("주문");
+        addMenuItem(mOrder, CMD_START, KeyEvent.VK_F1);
+        addMenuItem(mOrder, CMD_DONE, KeyEvent.VK_F2);
+        mOrder.addSeparator();
+        addMenuItem(mOrder, CMD_PAY, KeyEvent.VK_F9);
+        addMenuItem(mOrder, CMD_CLEAR, KeyEvent.VK_ESCAPE);
+        addMenuItem(mOrder, CMD_RECEIPT, KeyEvent.VK_F7);
+        bar.add(mOrder);
+
+        JMenu mClose = new JMenu("마감");
+        addMenuItem(mClose, CMD_CLOSE, KeyEvent.VK_F12);
+        bar.add(mClose);
         return bar;
+    }
+
+    // [추가 12/3 조준영 · 보너스] 메뉴 항목 + 단축키 한 번에 만들기
+    private void addMenuItem(JMenu menu, String cmd, int key) {
+        JMenuItem mi = new JMenuItem(cmd);
+        mi.setAccelerator(KeyStroke.getKeyStroke(key, 0));
+        mi.addActionListener(this);
+        menu.add(mi);
     }
 
     private JToolBar createToolBar() {
         JToolBar tb = new JToolBar();
         tb.setFloatable(false);
-        String[] names = { CMD_REFRESH, CMD_IN, CMD_OUT, CMD_DEL_ATT };
+        // [수정 12/3 조준영 · 보너스] 영수증 재출력 · 마감 정산 버튼 추가
+        String[] names = { CMD_REFRESH, CMD_IN, CMD_OUT, CMD_DEL_ATT, CMD_RECEIPT, CMD_CLOSE };
         for (String s : names) {
             JButton b = new JButton(s);
             b.addActionListener(this);
@@ -181,6 +237,12 @@ public class StaffPosWin extends JFrame implements ActionListener {
         lblAlert.setForeground(new Color(200, 30, 30));
         tb.add(Box.createHorizontalStrut(20));
         tb.add(lblAlert);
+
+        // [추가 12/3 조준영 · 보너스] 오른쪽 끝에 대기·제조 중 건수
+        tb.add(Box.createHorizontalGlue());
+        lblCount = new JLabel("대기 0건 · 제조 중 0건  ");
+        lblCount.setFont(new Font("SansSerif", Font.BOLD, 14));
+        tb.add(lblCount);
         return tb;
     }
 
@@ -190,7 +252,8 @@ public class StaffPosWin extends JFrame implements ActionListener {
         p.setBorder(BorderFactory.createTitledBorder("주문 대기 목록"));
         p.setPreferredSize(new Dimension(100, 230));
 
-        String[] cols = { "주문번호", "주문 시각", "매장/포장", "주문 내역", "금액", "제조 상태" };
+        // [수정 12/3 조준영 · 보너스] '경과' 열 추가 (주문 후 몇 분 지났는지)
+        String[] cols = { "주문번호", "주문 시각", "매장/포장", "주문 내역", "금액", "제조 상태", "경과" };
         queueModel = new DefaultTableModel(cols, 0) {
             @Override
             public boolean isCellEditable(int row, int col) { return false; }
@@ -199,6 +262,7 @@ public class StaffPosWin extends JFrame implements ActionListener {
         queueTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         queueTable.setRowHeight(24);
         queueTable.getColumnModel().getColumn(3).setPreferredWidth(380);
+        queueTable.setDefaultRenderer(Object.class, new WaitTimeRenderer());   // [추가 12/3 조준영 · 보너스]
 
         // 주문을 고르면 오른쪽 상세 칸에 메뉴별 옵션 표시 (ListSelectionEvent)
         queueTable.getSelectionModel().addListSelectionListener(new ListSelectionListener() {
@@ -232,7 +296,7 @@ public class StaffPosWin extends JFrame implements ActionListener {
                         + won(m.getPrice()) + (m.isSoldOut() ? "<br>(품절)" : "") + "</center></html>");
                 b.setPreferredSize(new Dimension(160, 70));
                 b.setEnabled(!m.isSoldOut());
-                b.addActionListener(e -> addToCart(m));
+                b.addActionListener(e -> addToCart(m, c.getCategoryName()));   // [수정 12/3 조준영] 카테고리별 옵션
                 grid.add(b);
             }
             JPanel wrap = new JPanel(new FlowLayout(FlowLayout.LEFT));
@@ -257,8 +321,19 @@ public class StaffPosWin extends JFrame implements ActionListener {
             public boolean isCellEditable(int row, int col) { return false; }
         };
         cartTable = new JTable(cartModel);
-        JScrollPane spCart = new JScrollPane(cartTable);
+        cartTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        // [수정 12/3 조준영 · 보너스] 장바구니 아래에 [+1] [-1] [선택 삭제] 버튼
+        JPanel spCart = new JPanel(new BorderLayout(0, 4));
         spCart.setBorder(BorderFactory.createTitledBorder("주문 목록"));
+        spCart.add(new JScrollPane(cartTable), BorderLayout.CENTER);
+        JPanel cartBtns = new JPanel(new GridLayout(1, 3, 4, 0));
+        for (String c : new String[] { CMD_CART_PLUS, CMD_CART_MINUS, CMD_CART_DEL }) {
+            JButton b = new JButton(c);
+            b.setMargin(new Insets(2, 4, 2, 4));
+            b.addActionListener(this);
+            cartBtns.add(b);
+        }
+        spCart.add(cartBtns, BorderLayout.SOUTH);
         txtDetail = new JTextArea();
         txtDetail.setEditable(false);
         txtDetail.setLineWrap(true);
@@ -353,7 +428,7 @@ public class StaffPosWin extends JFrame implements ActionListener {
     public void actionPerformed(ActionEvent e) {
         String cmd = e.getActionCommand();
         switch (cmd) {
-            case CMD_REFRESH: reloadOrders(); break;
+            case CMD_REFRESH: reloadOrders(); reloadMenuBoard(); break;   // [수정 12/3 조준영] 메뉴판도 다시 읽기
             case CMD_IN:      clockIn(); break;
             case CMD_OUT:     clockOut(); break;
             case CMD_DEL_ATT: deleteTodayAttendance(); break;
@@ -362,11 +437,17 @@ public class StaffPosWin extends JFrame implements ActionListener {
             case CMD_PAY:     payCounterOrder(); break;
             case CMD_CHANGE:  changePayment(); break;
             case CMD_CANCEL:  cancelPayment(); break;
-            case CMD_CLEAR:   clearCart(); break;
+            case CMD_CLEAR:   confirmClearCart(); break;   // [수정 12/3 조준영] Esc로 실수로 지우지 않게 확인
             case CMD_ALL_CASH: setAllCash(); break;
             case CMD_ALL_CARD: setAllCard(); break;
             case CMD_LOGOUT:  logout(); break;
             case CMD_EXIT:    System.exit(0); break;
+            // [추가 12/3 조준영 · 보너스]
+            case CMD_RECEIPT:    reprintReceipt(); break;
+            case CMD_CLOSE:      new DailyCloseDialog(this, staff).setVisible(true); break;
+            case CMD_CART_PLUS:  changeCartQty(+1); break;
+            case CMD_CART_MINUS: changeCartQty(-1); break;
+            case CMD_CART_DEL:   removeCartItem(); break;
         }
     }
 
@@ -396,8 +477,10 @@ public class StaffPosWin extends JFrame implements ActionListener {
         queueModel.setRowCount(0);
         for (Sell s : queueOrders) {
             queueModel.addRow(new Object[] { s.getOrderNo() + "번", s.getSellTime(), s.getOrderType(),
-                    s.getItemSummary(), won(s.getTotalPrice()), s.getOrderStatus() });
+                    s.getItemSummary(), won(s.getTotalPrice()), s.getOrderStatus(),
+                    elapsedText(s) });   // [수정 12/3 조준영 · 보너스] 경과 시간
         }
+        updateCountLabel();   // [추가 12/3 조준영 · 보너스]
         // 고르고 있던 주문을 다시 선택
         for (int i = 0; i < queueOrders.size(); i++) {
             if (queueOrders.get(i).getSellId() == selectedSellId) {
@@ -429,8 +512,14 @@ public class StaffPosWin extends JFrame implements ActionListener {
         try {
             for (SellDetail d : sellDB.getDetails(s.getSellId())) {
                 sb.append(d.getMenuName()).append(" x").append(d.getQuantity()).append("\n");
-                sb.append("  ").append(d.getTemp()).append(" / ").append(d.getCupSize())
-                  .append(" / 샷 추가 ").append(d.getShotCount()).append("\n");
+                // [수정 12/3 조준영] 옵션 글자가 있으면 그것을 보여 준다 (제조할 때 보는 내용)
+                if (d.getOptionText().isEmpty()) {
+                    sb.append("  ").append(d.getTemp()).append(" / ").append(d.getCupSize())
+                      .append(" / 샷 추가 ").append(d.getShotCount()).append("\n");
+                } else {
+                    sb.append("  ").append("NONE".equals(d.getTemp()) ? "" : d.getTemp() + " / ")
+                      .append(d.getOptionText()).append("\n");
+                }
                 sb.append("  ").append(won(d.getSubTotal())).append("\n");
             }
         } catch (SQLException ex) {
@@ -475,26 +564,25 @@ public class StaffPosWin extends JFrame implements ActionListener {
     // ============================================================
     // 4) 카운터 주문 (장바구니)
     // ============================================================
-    private void addToCart(Menu m) {
-        OptionDialog dlg = new OptionDialog(this, m);   // 키오스크와 같은 옵션 창 (이은상)
+    // [수정 12/3 조준영] 옵션 창에서 고른 온도·사이즈·샷·옵션 가격을 그대로 담는다
+    //  - 카테고리 이름을 넘겨 카테고리에 맞는 옵션만 보이게 하고,
+    //    '매장'이 선택되어 있으면 텀블러 할인은 고를 수 없게 한다
+    private void addToCart(Menu m, String categoryName) {
+        OptionDialog dlg = new OptionDialog(this, m, categoryName, rbTakeout.isSelected());
         dlg.setVisible(true);                          // 모달 창 → 닫힐 때까지 기다림
         if (!dlg.isConfirmed()) return;
 
-        // TODO: OptionDialog에 getTemp(), getCupSize(), getShotCount(), getUnitPrice()가
-        //       추가되면 아래 기본값 네 개를 그 값으로 바꾼다.
-        String temp = "ICE";
-        String cupSize = "REGULAR";
-        int shot = 0;
-        int unitPrice = m.getPrice();
-
-        cart.add(new CartItem(m, dlg.getQuantity(), temp, cupSize, shot, unitPrice));
+        CartItem item = new CartItem(m, dlg.getQuantity(), dlg.getTemp(), dlg.getCupSize(),
+                dlg.getShotCount(), dlg.getUnitPrice());
+        item.optionText = dlg.getOptionText();
+        cart.add(item);
         refreshCart();
     }
 
     private void refreshCart() {
         cartModel.setRowCount(0);
         for (CartItem c : cart) {
-            cartModel.addRow(new Object[] { c.menu.getMenuName() + "(" + c.temp + ")", c.qty, won(c.subTotal()) });
+            cartModel.addRow(new Object[] { c.label(), c.qty, won(c.subTotal()) });   // [수정 12/3 조준영] 옵션 표시
         }
         lblTotal.setText("합계 : " + won(cartTotal()));
         updatePayPreview();
@@ -583,6 +671,12 @@ public class StaffPosWin extends JFrame implements ActionListener {
             return;
         }
         int cash = pay[0], card = pay[1], change = pay[2];
+
+        // [추가 12/3 조준영] 카드 결제 금액이 5만원을 넘으면 서명을 받아야 결제 진행
+        if (!askSignature(card)) {
+            JOptionPane.showMessageDialog(this, "서명을 하지 않아 결제가 진행되지 않았습니다.");
+            return;
+        }
         String orderType = rbDineIn.isSelected() ? "매장" : "포장";
 
         Connection conn = null;
@@ -598,7 +692,7 @@ public class StaffPosWin extends JFrame implements ActionListener {
             // ② 메뉴별 SELL_DETAIL 저장
             for (CartItem c : cart) {
                 sellDB.insertDetail(conn, sellId, c.menu.getMenuId(), c.qty, c.unitPrice,
-                        c.temp, c.cupSize, c.shotCount);
+                        c.temp, c.cupSize, c.shotCount, c.optionText);   // [수정 12/3 조준영] 옵션 글자 저장
             }
 
             // ③ 장바구니 전체 재료 확인 후 차감 (SELL_DETAIL의 CUP_SIZE·SHOT_COUNT 반영, 부족 시 OutOfStockException으로 롤백)
@@ -612,6 +706,7 @@ public class StaffPosWin extends JFrame implements ActionListener {
             JOptionPane.showMessageDialog(this, "결제가 완료되었습니다.\n\n주문번호 : " + orderNo + "번\n"
                     + "현금 " + won(cash) + " / 카드 " + won(card) + "\n거스름돈 : " + won(change));
             clearCart();
+            showReceipt(sellId, cash > 0 ? cash + change : -1, change);   // [추가 12/3 조준영 · 보너스] 영수증 자동 표시
 
         } catch (OutOfStockException ex) {
             rollback(conn);
@@ -691,6 +786,11 @@ public class StaffPosWin extends JFrame implements ActionListener {
             return;
         }
         int newCard = payable - newCash;
+        // [추가 12/3 조준영] 바뀐 카드 금액이 5만원을 넘으면 서명
+        if (newCard != s.getCardAmount() && !askSignature(newCard)) {
+            JOptionPane.showMessageDialog(this, "서명을 하지 않아 결제 변경이 진행되지 않았습니다.");
+            return;
+        }
         if (newCash == s.getCashAmount() && newCard == s.getCardAmount()) {
             JOptionPane.showMessageDialog(this, "기존 결제와 같습니다. 변경하지 않았습니다.");
             return;
@@ -718,6 +818,22 @@ public class StaffPosWin extends JFrame implements ActionListener {
         } finally {
             close(conn);
         }
+    }
+
+    // [추가 12/3 조준영] 카드 결제 금액이 5만원을 넘으면 서명 안내 (JOptionPane)
+    //  - 5만원 이하 : 바로 true
+    //  - 5만원 초과 : "서명을 받아 주세요" 안내 → [서명 완료]면 true, [취소]면 false (결제 안 함)
+    private static final int SIGN_LIMIT = 50000;
+
+    private boolean askSignature(int cardAmount) {
+        if (cardAmount <= SIGN_LIMIT) return true;
+        String[] buttons = { "서명 완료", "취소" };
+        int ans = JOptionPane.showOptionDialog(this,
+                "카드 결제 금액이 " + won(cardAmount) + "으로 5만원을 넘습니다.\n"
+                + "고객님께 서명을 받아 주세요.",
+                "서명 필요", JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE,
+                null, buttons, buttons[0]);
+        return ans == 0;
     }
 
     private int parseNewCash(String input, int payable) throws MinusException {
@@ -795,6 +911,125 @@ public class StaffPosWin extends JFrame implements ActionListener {
         clockThread.interrupt();   // sleep() 중인 시계 스레드 종료
         dispose();
         new LoginWin(orderBuffer, orderNumber, stockManager, stampManager, callBoard).setVisible(true);
+    }
+
+    // ============================================================
+    // [추가 12/3 조준영 · 보너스 기능]
+    // ============================================================
+
+    // ① 주문 후 지난 시간(분). 주문 시각은 "HH:mm:ss" (오늘 주문만 목록에 있음)
+    private static int elapsedMinutes(Sell s) {
+        try {
+            java.time.LocalTime t = java.time.LocalTime.parse(s.getSellTime());
+            long sec = java.time.Duration.between(t, java.time.LocalTime.now()).getSeconds();
+            return (int) Math.max(0, sec / 60);
+        } catch (Exception e) {
+            return -1;   // 시각 형식이 다르면 표시하지 않음
+        }
+    }
+
+    private static String elapsedText(Sell s) {
+        int m = elapsedMinutes(s);
+        if (m < 0) return "-";
+        return m == 0 ? "방금" : m + "분";
+    }
+
+    // PosClock 스레드가 1초마다 (invokeLater로) 부르는 메소드 → '경과' 칸만 고친다 (선택은 그대로)
+    private void updateElapsed() {
+        for (int i = 0; i < queueOrders.size() && i < queueModel.getRowCount(); i++) {
+            String text = elapsedText(queueOrders.get(i));
+            if (!text.equals(queueModel.getValueAt(i, COL_ELAPSED))) {
+                queueModel.setValueAt(text, i, COL_ELAPSED);
+            }
+        }
+    }
+
+    // 오래 기다린 주문 줄에 색을 칠하는 표 그리기 객체
+    private class WaitTimeRenderer extends javax.swing.table.DefaultTableCellRenderer {
+        @Override
+        public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                       boolean hasFocus, int row, int column) {
+            Component c = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+            if (isSelected || row >= queueOrders.size()) return c;
+            int m = elapsedMinutes(queueOrders.get(row));
+            if (m >= LATE_MIN) c.setBackground(new Color(255, 205, 205));        // 10분 이상 : 빨강
+            else if (m >= WARN_MIN) c.setBackground(new Color(255, 240, 180));   // 5분 이상 : 노랑
+            else c.setBackground(Color.WHITE);
+            return c;
+        }
+    }
+
+    // ② 대기·제조 중 건수
+    private void updateCountLabel() {
+        int wait = 0, making = 0;
+        for (Sell s : queueOrders) {
+            if ("대기".equals(s.getOrderStatus())) wait++;
+            else if ("제조 중".equals(s.getOrderStatus())) making++;
+        }
+        lblCount.setText("대기 " + wait + "건 · 제조 중 " + making + "건  ");
+    }
+
+    // ③ 영수증 (결제 직후 : 받은 돈·거스름돈 포함 / 재출력 : -1)
+    private void showReceipt(int sellId, int received, int change) {
+        try {
+            Sell s = sellDB.getSell(sellId);
+            if (s == null) return;
+            new ReceiptDialog(this, s, sellDB.getDetails(sellId), staff.getName(), received, change).setVisible(true);
+        } catch (SQLException ex) {
+            ex.printStackTrace();
+            JOptionPane.showMessageDialog(this, "영수증을 만들지 못했습니다.", "DB 오류", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void reprintReceipt() {
+        Sell s = getSelectedOrder();
+        if (s == null) {
+            JOptionPane.showMessageDialog(this, "영수증을 다시 뽑을 주문을 주문 대기 목록에서 고르세요.");
+            return;
+        }
+        showReceipt(s.getSellId(), -1, -1);
+    }
+
+    // ⑤ 장바구니 수량 바꾸기 / 줄 삭제
+    private void changeCartQty(int delta) {
+        int row = cartTable.getSelectedRow();
+        if (row < 0) {
+            JOptionPane.showMessageDialog(this, "주문 목록에서 바꿀 메뉴를 고르세요.");
+            return;
+        }
+        CartItem c = cart.get(row);
+        if (c.qty + delta < 1) {
+            removeCartItem();
+            return;
+        }
+        c.qty += delta;
+        refreshCart();
+        cartTable.setRowSelectionInterval(row, row);
+    }
+
+    private void removeCartItem() {
+        int row = cartTable.getSelectedRow();
+        if (row < 0) {
+            JOptionPane.showMessageDialog(this, "주문 목록에서 지울 메뉴를 고르세요.");
+            return;
+        }
+        cart.remove(row);
+        refreshCart();
+    }
+
+    // [주문 비우기] / Esc : 담긴 메뉴가 있으면 한 번 묻고 비운다
+    private void confirmClearCart() {
+        if (cart.isEmpty()) return;
+        int ans = JOptionPane.showConfirmDialog(this, "담은 메뉴 " + cart.size() + "개를 모두 지울까요?",
+                CMD_CLEAR, JOptionPane.YES_NO_OPTION);
+        if (ans == JOptionPane.YES_OPTION) clearCart();
+    }
+
+    // ⑦ 메뉴판 다시 읽기 (품절·가격 변경 반영), 나눔 위치는 그대로
+    private void reloadMenuBoard() {
+        int divider = split.getDividerLocation();
+        split.setLeftComponent(createMenuBoard());
+        split.setDividerLocation(divider);
     }
 
     // ============================================================
