@@ -91,7 +91,7 @@ public class StockManager {
         }
     }
 
-    // SELL_DETAIL 행별 CUP_SIZE(LARGE 시 원두·소모품 제외 1.5배 반올림)와 SHOT_COUNT(원두 추가)를 계산하여 STOCK_ID별 차감량 집계
+    // SELL_DETAIL 행별 CUP_SIZE(LARGE 1.5배·VENTI 2배, 원두·소모품 제외, 반올림)와 SHOT_COUNT(원두 추가)를 계산하여 STOCK_ID별 차감량 집계
     private void collectRequiredStockBySellId(Connection conn, int sellId,
                                               Map<Integer, Integer> requiredByStock,
                                               Map<Integer, String> itemNames,
@@ -109,7 +109,7 @@ public class StockManager {
                     int orderQty = detailRs.getInt("QUANTITY");
                     String cupSize = detailRs.getString("CUP_SIZE");
                     int shotCount = Math.max(0, detailRs.getInt("SHOT_COUNT"));
-                    boolean isLarge = cupSize != null && "LARGE".equalsIgnoreCase(cupSize.trim());
+                    double sizeMultiplier = getSizeMultiplier(cupSize);
 
                     recipeStmt.setInt(1, menuId);
                     try (ResultSet recipeRs = recipeStmt.executeQuery()) {
@@ -120,7 +120,7 @@ public class StockManager {
                             int current = recipeRs.getInt("QUANTITY");
                             double useAmount = recipeRs.getDouble("USE_AMOUNT");
 
-                            double perCupAmount = calculatePerCupAmount(useAmount, category, isLarge, shotCount);
+                            double perCupAmount = calculatePerCupAmount(useAmount, category, sizeMultiplier, shotCount);
                             int totalRequired = (int) Math.round(perCupAmount * orderQty);
 
                             requiredByStock.merge(stockId, totalRequired, Integer::sum);
@@ -133,12 +133,24 @@ public class StockManager {
         }
     }
 
-    private double calculatePerCupAmount(double useAmount, String category, boolean isLarge, int shotCount) {
+    private double getSizeMultiplier(String cupSize) {
+        if (cupSize == null) return 1.0;
+        String normalized = cupSize.trim().toUpperCase();
+        if ("VENTI".equals(normalized)) {
+            return 2.0;
+        }
+        if ("LARGE".equals(normalized)) {
+            return 1.5;
+        }
+        return 1.0;
+    }
+
+    private double calculatePerCupAmount(double useAmount, String category, double sizeMultiplier, int shotCount) {
         if (isBeanCategory(category)) {
             return useAmount * (1 + shotCount);
         }
-        if (isLarge && !isConsumableCategory(category)) {
-            return useAmount * 1.5;
+        if (!isConsumableCategory(category)) {
+            return useAmount * sizeMultiplier;
         }
         return useAmount;
     }
