@@ -1,12 +1,15 @@
 package view.stock.POPUP;
 
+import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -16,9 +19,11 @@ import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 
 import view.stock.RecipeLogic;
+import view.stock.RefreshManager;
 import view.stock.TextSettings;
 
 public class RecipeRegisterPanel extends JPanel implements ActionListener {
@@ -43,16 +48,20 @@ public class RecipeRegisterPanel extends JPanel implements ActionListener {
     private final List<IngredientRow> ingredientRows = new ArrayList<>();
 
     private JComboBox<String> menuNameCombo;
+    private JPanel rowsContainer;
 
     // 텍스트 설정을 주입받아 패널 레이아웃과 헤더를 초기화하는 생성자
     public RecipeRegisterPanel(TextSettings ts) {
         this.ts = ts;
-        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
+        setLayout(new BorderLayout());
         initHeader();
     }
 
-    // 메뉴명·정가·카테고리 입력 필드와 재료 행 추가·저장 버튼을 패널에 배치하는 메서드
+    // 메뉴명 입력 필드와 재료 행 추가·저장 버튼, 스크롤 가능한 재료 행 영역을 패널에 배치하는 메서드
     private void initHeader() {
+        JPanel topPanel = new JPanel();
+        topPanel.setLayout(new BoxLayout(topPanel, BoxLayout.Y_AXIS));
+
         // 1. 메뉴명 (MENU.MENU_NAME 중 RECIPE 미등록 메뉴만 표시)
         JLabel nameLabel = new JLabel(ts.t22());
         menuNameCombo = new JComboBox<>();
@@ -61,9 +70,9 @@ public class RecipeRegisterPanel extends JPanel implements ActionListener {
         menuNameCombo.setAlignmentX(Component.CENTER_ALIGNMENT);
         refreshMenuList();
 
-        add(nameLabel);
-        add(menuNameCombo);
-        add(Box.createVerticalStrut(8));
+        topPanel.add(nameLabel);
+        topPanel.add(menuNameCombo);
+        topPanel.add(Box.createVerticalStrut(8));
 
         // 2. 재료 입력 줄 추가 버튼 & 저장 버튼 (메뉴명 아래 가로 배치)
         JButton addBtn = new JButton(ts.t18());
@@ -79,8 +88,8 @@ public class RecipeRegisterPanel extends JPanel implements ActionListener {
         btnBox.add(addBtn);
         btnBox.add(Box.createHorizontalStrut(10));
         btnBox.add(saveBtn);
-        add(btnBox);
-        add(Box.createVerticalStrut(10));
+        topPanel.add(btnBox);
+        topPanel.add(Box.createVerticalStrut(10));
 
         // 3. 재료 행 컬럼 헤더
         Box colHeader = Box.createHorizontalBox();
@@ -93,8 +102,16 @@ public class RecipeRegisterPanel extends JPanel implements ActionListener {
         colHeader.add(makeHeaderLabel("수량", 75));
         colHeader.add(Box.createHorizontalStrut(5));
         colHeader.add(makeHeaderLabel("단위", 55));
-        add(colHeader);
-        add(Box.createVerticalStrut(3));
+        topPanel.add(colHeader);
+        topPanel.add(Box.createVerticalStrut(3));
+
+        rowsContainer = new JPanel();
+        rowsContainer.setLayout(new BoxLayout(rowsContainer, BoxLayout.Y_AXIS));
+        JScrollPane scrollPane = new JScrollPane(rowsContainer);
+        scrollPane.setBorder(null);
+
+        add(topPanel, BorderLayout.NORTH);
+        add(scrollPane, BorderLayout.CENTER);
     }
 
     // 지정한 너비와 텍스트를 가진 고정 크기 열 헤더 레이블을 생성하는 메서드
@@ -133,6 +150,7 @@ public class RecipeRegisterPanel extends JPanel implements ActionListener {
         }
 
         List<String> inputs = new ArrayList<>();
+        Set<String> seenIngredients = new HashSet<>();
         for (IngredientRow row : ingredientRows) {
             Object selectedItem = row.nameCombo.getSelectedItem();
             String name = (selectedItem == null) ? "" : selectedItem.toString().trim();
@@ -140,6 +158,11 @@ public class RecipeRegisterPanel extends JPanel implements ActionListener {
             String qtyStr = row.qtyField.getText().trim();
 
             if (name.isEmpty()) continue;
+
+            if (!seenIngredients.add(name.toLowerCase())) {
+                JOptionPane.showMessageDialog(this, "동일한 재료가 중복 선택되었습니다: " + name);
+                return;
+            }
 
             // [C] count 파싱 및 검증
             int count;
@@ -154,7 +177,7 @@ public class RecipeRegisterPanel extends JPanel implements ActionListener {
                 return;
             }
 
-            // [D] qty 파싱 및 검증
+            // [D] qty 파싱 및 검증 (DB USE_AMOUNT가 INT이므로 반올림 1 이상 필요)
             double qty;
             try {
                 qty = Double.parseDouble(qtyStr.isEmpty() ? "1" : qtyStr);
@@ -167,7 +190,13 @@ public class RecipeRegisterPanel extends JPanel implements ActionListener {
                 return;
             }
 
-            inputs.add(name + ":" + (count * qty));
+            long totalAmount = Math.round(count * qty);
+            if (totalAmount <= 0) {
+                JOptionPane.showMessageDialog(this, "총 사용량(개수 × 수량)은 반올림 기준 1 이상이어야 합니다: " + name);
+                return;
+            }
+
+            inputs.add(name + ":" + totalAmount);
         }
 
         if (inputs.isEmpty()) {
@@ -177,6 +206,7 @@ public class RecipeRegisterPanel extends JPanel implements ActionListener {
 
         boolean saved = recipeLogic.saveRecipe(menuName, inputs);
         if (saved) {
+            RefreshManager.refresh();
             JOptionPane.showMessageDialog(this, "레시피가 DB에 저장되었습니다.");
             resetPanel();
         } else {
@@ -235,8 +265,10 @@ public class RecipeRegisterPanel extends JPanel implements ActionListener {
             rowBox.add(Box.createHorizontalStrut(5));
             rowBox.add(unitLabel);
 
-            add(rowBox);
-            add(Box.createVerticalStrut(5));
+            rowsContainer.add(rowBox);
+            rowsContainer.add(Box.createVerticalStrut(5));
+            rowsContainer.revalidate();
+            rowsContainer.repaint();
             revalidate();
             repaint();
         } else if (SAVE_RECIPE_CMD.equals(cmd)) {

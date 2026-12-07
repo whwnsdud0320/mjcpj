@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 
@@ -12,6 +13,7 @@ import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 
 import shared.StockManager;
 import view.stock.centerUI.AllRecipe;
@@ -41,6 +43,7 @@ class GirdeLayoutUp extends JPanel {
 
         add(new JLabel(""));
         add(new JLabel(""));
+        add(new JLabel(""));
 
         JButton b1 = new JButton();
         b1.setText(ts.t4());
@@ -49,9 +52,12 @@ class GirdeLayoutUp extends JPanel {
     }
 }
 
-class GirdeLayoutUp2 extends JPanel {
+class GirdeLayoutUp2 extends JPanel implements Refreshable {
     ColorSettings cs = new ColorSettings();
     TextSettings ts = new TextSettings();
+    private final JLabel p1l2;
+    private final JLabel p2l2;
+    private final JLabel p3l2;
 
     // 전체 재고 수, 부족 재고, 정상 재고 수를 카드 형태로 표시하는 패널을 초기화한다
     GirdeLayoutUp2() {
@@ -71,11 +77,11 @@ class GirdeLayoutUp2 extends JPanel {
         p3.setLayout(new BoxLayout(p3, BoxLayout.Y_AXIS));
 
         JLabel p1l1 = new JLabel();
-        JLabel p1l2 = new JLabel();
+        p1l2 = new JLabel();
         JLabel p2l1 = new JLabel();
-        JLabel p2l2 = new JLabel();
+        p2l2 = new JLabel();
         JLabel p3l1 = new JLabel();
-        JLabel p3l2 = new JLabel();
+        p3l2 = new JLabel();
 
         p1l1.setAlignmentX(Component.CENTER_ALIGNMENT);
         p1l2.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -88,13 +94,13 @@ class GirdeLayoutUp2 extends JPanel {
         p1l2.setText(String.valueOf(ts.stockCount()));
 
         p2l1.setText(ts.t6());
-        p2l1.setForeground(cs.getRed());
+        p2l1.setForeground(cs.getBlue());
         p2l2.setText(ts.n2());
-        p2l2.setForeground(cs.getRed());
+        p2l2.setForeground(cs.getBlue());
         p3l1.setText(ts.t7());
-        p3l1.setForeground(cs.getBlue());
+        p3l1.setForeground(cs.getRed());
         p3l2.setText(ts.n3());
-        p3l2.setForeground(cs.getBlue());
+        p3l2.setForeground(cs.getRed());
 
         p1.add(p1l1);
         p1.add(Box.createVerticalStrut(5));
@@ -109,6 +115,16 @@ class GirdeLayoutUp2 extends JPanel {
         add(p1);
         add(p2);
         add(p3);
+    }
+
+    // DB에서 최신 관리품목·정상·미달 재고 수를 다시 읽어 요약 카드를 갱신한다
+    @Override
+    public void refresh() {
+        p1l2.setText(String.valueOf(ts.stockCount()));
+        p2l2.setText(ts.n2());
+        p3l2.setText(ts.n3());
+        revalidate();
+        repaint();
     }
 }
 
@@ -146,18 +162,19 @@ class GirdeLayoutSouth extends JPanel implements ActionListener {
     @Override
     public void actionPerformed(ActionEvent ae) {
         String s = ae.getActionCommand();
+        Window owner = SwingUtilities.getWindowAncestor(this);
 
         if (s.equals(ts.t8())) {
-            PopUp md = new PopUp(null, ts.t8(), true, ts.t8(), 0);
+            PopUp md = new PopUp(owner, ts.t8(), true, ts.t8(), 0);
             md.setVisible(true);
         } else if (s.equals(ts.t9())) {
-            PopUp md = new PopUp(null, ts.t9(), true, ts.t9(), 1);
+            PopUp md = new PopUp(owner, ts.t9(), true, ts.t9(), 1);
             md.setVisible(true);
         } else if (s.equals(ts.t10())) {
-            PopUp md = new PopUp(null, ts.t10(), true, ts.t10(), 2);
+            PopUp md = new PopUp(owner, ts.t10(), true, ts.t10(), 2);
             md.setVisible(true);
         } else if (s.equals(ts.t11())) {
-            PopUp md = new PopUp(null, ts.t11(), true, ts.t11(), 3);
+            PopUp md = new PopUp(owner, ts.t11(), true, ts.t11(), 3);
             md.setVisible(true);
         }
     }
@@ -196,8 +213,6 @@ class FlowLayoutSouthUp extends JPanel implements ActionListener {
     @Override
     public void actionPerformed(ActionEvent ae) {
         String s = ae.getActionCommand();
-        AllStock as = centerLayout.getAllStock();
-        OrderStock os = centerLayout.getOrderStock();
 
         if (s.equals(ts.t12())) {
             System.out.println("물품목록 DB에서 로딩 중");
@@ -211,11 +226,12 @@ class FlowLayoutSouthUp extends JPanel implements ActionListener {
             System.out.println("발주승인목록 로딩 중");
             centerLayout.addOrderStockBorderLayout();
             System.out.println("발주승인목록 로딩 완료");
-        } else if (s.equals(ts.t26()) ) {
-        	System.out.println("물품제거 리스트 로딩 중");
-        	centerLayout.addRemoveStockBorderLayout();
-        	System.out.println("물품제거 리스트 로딩 완료");
+        } else if (s.equals(ts.t26())) {
+            System.out.println("물품제거 리스트 로딩 중");
+            centerLayout.addRemoveStockBorderLayout();
+            System.out.println("물품제거 리스트 로딩 완료");
         }
+        RefreshManager.refreshSideAndSummary();
     }
 }
 
@@ -231,6 +247,7 @@ class GrideLayoutCenter extends JPanel {
     GrideLayoutCenter() {
         ColorSettings cs = new ColorSettings();
         GirdeLayoutUp2 g1 = new GirdeLayoutUp2();
+        RefreshManager.registerSummary(g1);
 
         setLayout(new BorderLayout());
 
@@ -330,25 +347,7 @@ class GrideLayoutCenter extends JPanel {
 public class order extends JPanel {
     // 주문 관리 메인 패널을 초기화하고 상단/중앙/하단 레이아웃을 조립한다
     public order() {
-        ColorSettings cs = new ColorSettings();
-        setBackground(cs.getBeige());
-        setLayout(new BorderLayout());
-
-        GirdeLayoutUp g1 = new GirdeLayoutUp();
-        GrideLayoutCenter g3 = new GrideLayoutCenter();
-
-        JPanel p1 = new JPanel();
-        p1.setLayout(new GridLayout(2, 1));
-        GirdeLayoutSouth g2 = new GirdeLayoutSouth();
-        FlowLayoutSouthUp f1 = new FlowLayoutSouthUp(g3);
-        p1.add(f1);
-        p1.add(g2);
-
-        g1.setBackground(cs.getBeige());
-
-        add(g1, BorderLayout.NORTH);
-        add(g3, BorderLayout.CENTER);
-        add(p1, BorderLayout.SOUTH);
+        this(null);
     }
 
     public order(StockManager sm) {

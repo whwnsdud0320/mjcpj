@@ -180,47 +180,86 @@ public class StockManager {
         }
     }
 
-    public synchronized void processOrder(List<String> itemNames, List<String> categories,
+    public synchronized boolean processOrder(List<String> itemNames, List<String> categories,
                                            List<String> units, List<Integer> quantities,
                                            List<Integer> safeStocks) {
-        if (itemNames == null || itemNames.isEmpty()) return;
-        try (Connection conn = new db.DBConnection().getConnection()) {
-            for (int i = 0; i < itemNames.size(); i++) {
-                String name = itemNames.get(i);
-                if (name == null || name.isBlank()) continue;
-                String cat = categories.get(i);
-                String unit = units.get(i);
-                int qty = quantities.get(i);
-                int safe = safeStocks.get(i);
-                int stockId = -1;
-                try (PreparedStatement p = conn.prepareStatement(
-                        "SELECT STOCK_ID FROM STOCK WHERE ITEM_NAME = ?")) {
-                    p.setString(1, name);
-                    try (ResultSet rs = p.executeQuery()) {
-                        if (rs.next()) stockId = rs.getInt(1);
+        if (itemNames == null || itemNames.isEmpty() || quantities == null || quantities.isEmpty()) {
+            return false;
+        }
+        int size = Math.min(itemNames.size(), quantities.size());
+        try (Connection conn = db.DBConnection.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                java.util.Map<String, Integer> newIdsInBatch = new java.util.HashMap<>();
+                int processed = 0;
+
+                for (int i = 0; i < size; i++) {
+                    String rawName = itemNames.get(i);
+                    String name = (rawName == null) ? "" : rawName.trim();
+                    if (name.isBlank()) continue;
+
+                    String cat = (categories != null && i < categories.size() && categories.get(i) != null)
+                            ? categories.get(i).trim() : "";
+                    String unit = (units != null && i < units.size() && units.get(i) != null)
+                            ? units.get(i).trim() : "";
+                    int qty = quantities.get(i);
+                    int safe = (safeStocks != null && i < safeStocks.size()) ? safeStocks.get(i) : 0;
+                    if (qty <= 0) continue;
+
+                    String key = name.toLowerCase();
+                    int stockId = newIdsInBatch.getOrDefault(key, -1);
+                    if (stockId <= 0) {
+                        try (PreparedStatement p = conn.prepareStatement(
+                                "SELECT STOCK_ID FROM STOCK WHERE ITEM_NAME = ?")) {
+                            p.setString(1, name);
+                            try (ResultSet rs = p.executeQuery()) {
+                                if (rs.next()) stockId = rs.getInt(1);
+                            }
+                        }
                     }
+
+                    if (stockId > 0) {
+                        try (PreparedStatement p = conn.prepareStatement(
+                                "UPDATE STOCK SET QUANTITY = QUANTITY + ?, LAST_UPDATE = NOW() WHERE STOCK_ID = ?")) {
+                            p.setInt(1, qty);
+                            p.setInt(2, stockId);
+                            p.executeUpdate();
+                        }
+                    } else {
+                        try (PreparedStatement p = conn.prepareStatement(
+                                "INSERT INTO STOCK (ITEM_NAME, CATEGORY, QUANTITY, SAFE_STOCK, UNIT) VALUES (?, ?, ?, ?, ?)",
+                                Statement.RETURN_GENERATED_KEYS)) {
+                            p.setString(1, name);
+                            p.setString(2, cat);
+                            p.setInt(3, qty);
+                            p.setInt(4, safe);
+                            p.setString(5, unit);
+                            p.executeUpdate();
+                            try (ResultSet keys = p.getGeneratedKeys()) {
+                                if (keys.next()) {
+                                    newIdsInBatch.put(key, keys.getInt(1));
+                                }
+                            }
+                        }
+                    }
+                    processed++;
                 }
-                if (stockId > 0) {
-                    try (PreparedStatement p = conn.prepareStatement(
-                            "UPDATE STOCK SET QUANTITY = QUANTITY + ?, LAST_UPDATE = NOW() WHERE STOCK_ID = ?")) {
-                        p.setInt(1, qty);
-                        p.setInt(2, stockId);
-                        p.executeUpdate();
-                    }
-                } else {
-                    try (PreparedStatement p = conn.prepareStatement(
-                            "INSERT INTO STOCK (ITEM_NAME, CATEGORY, QUANTITY, SAFE_STOCK, UNIT) VALUES (?, ?, ?, ?, ?)")) {
-                        p.setString(1, name);
-                        p.setString(2, cat);
-                        p.setInt(3, qty);
-                        p.setInt(4, safe);
-                        p.setString(5, unit);
-                        p.executeUpdate();
-                    }
+
+                if (processed == 0) {
+                    conn.rollback();
+                    return false;
                 }
+                conn.commit();
+                return true;
+            } catch (Exception e) {
+                conn.rollback();
+                throw e;
+            } finally {
+                conn.setAutoCommit(true);
             }
         } catch (Exception e) {
             e.printStackTrace();
+            return false;
         }
     }
 }

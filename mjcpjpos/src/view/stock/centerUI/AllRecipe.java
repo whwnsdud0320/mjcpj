@@ -64,13 +64,13 @@ public class AllRecipe extends JPanel implements Refreshable {
         table1.setRowHeight(26);
         table1.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
-        add(new JScrollPane(table1), BorderLayout.CENTER);
+        add(new JScrollPane(table1));
         
         table2 = new JTable(tableModel2);
         table2.setRowHeight(26);
         table2.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
-        add(new JScrollPane(table2), BorderLayout.SOUTH);
+        add(new JScrollPane(table2));
         
         
         // row 클릭 이벤트 리스너
@@ -79,16 +79,27 @@ public class AllRecipe extends JPanel implements Refreshable {
             public void mouseClicked(MouseEvent e) {
                 int row = table1.rowAtPoint(e.getPoint());
                 if (row != -1) {
-                    Object id = table1.getValueAt(row, 0);
-                    Object name = table1.getValueAt(row, 1);
-                    
-                    tableModel2.setRowCount(0);
-                    int num = Integer.parseInt((String) id);
-                    showSouthJTable(num);
+                    loadSelectedRecipeRow(row);
                 }
             }
         });
+
+        if (table1.getRowCount() > 0) {
+            table1.setRowSelectionInterval(0, 0);
+            loadSelectedRecipeRow(0);
+        }
     }
+
+    private void loadSelectedRecipeRow(int row) {
+        Object id = table1.getValueAt(row, 0);
+        if (id == null) {
+            return;
+        }
+        tableModel2.setRowCount(0);
+        int num = Integer.parseInt(String.valueOf(id));
+        showSouthJTable(num);
+    }
+
     // 선택된 레시피 ID(n)에 해당하는 재료 목록을 하단 테이블에 표시한다
 	public void showSouthJTable(int n) {
     	// 하단 JTable 추가 하기
@@ -107,6 +118,10 @@ public class AllRecipe extends JPanel implements Refreshable {
         ArrayList<String[]> recipeList = recipedb.getUpRecipeTableRow();
         for (String[] row : recipeList) {
             tableModel1.addRow(new Object[]{ row[0], row[2] });
+        }
+        if (table1.getRowCount() > 0) {
+            table1.setRowSelectionInterval(0, 0);
+            loadSelectedRecipeRow(0);
         }
     }
     

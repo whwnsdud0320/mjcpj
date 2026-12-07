@@ -1,5 +1,6 @@
 package view.stock;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -37,9 +38,9 @@ public class RecipeLogic {
         return saveRecipeItems(menuId, rawIngredients);
     }
 
-    // MENU_ID에 해당하는 재료 목록을 파싱하여 RECIPE 테이블에 저장한다
+    // MENU_ID에 해당하는 재료 목록을 파싱하여 하나의 트랜잭션으로 RECIPE 테이블에 저장한다
     private boolean saveRecipeItems(int menuId, List<String> rawIngredients) {
-        int savedCount = 0;
+        Map<String, Double> parsed = new LinkedHashMap<>();
         for (String raw : rawIngredients) {
             if (raw == null || raw.isBlank()) {
                 continue;
@@ -62,12 +63,16 @@ public class RecipeLogic {
                 ingredientName = raw.trim();
             }
 
-            if (!ingredientName.isEmpty() && recipeDB.insertRecipeItem(menuId, ingredientName, useAmount)) {
-                savedCount++;
+            if (ingredientName.isEmpty() || useAmount <= 0 || parsed.containsKey(ingredientName)) {
+                return false;
             }
+            parsed.put(ingredientName, useAmount);
         }
 
-        return savedCount > 0;
+        if (parsed.isEmpty()) {
+            return false;
+        }
+        return recipeDB.insertRecipeItems(menuId, parsed);
     }
 
     // DB에서 모든 레시피 이름 목록을 불러와 반환한다

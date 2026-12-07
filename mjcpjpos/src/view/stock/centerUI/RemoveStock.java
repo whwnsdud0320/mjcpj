@@ -26,6 +26,7 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
 
 import view.stock.ColorSettings;
+import view.stock.RefreshManager;
 import view.stock.Refreshable;
 import view.stock.Stocklogic;
 import view.stock.TextSettings;
@@ -71,11 +72,11 @@ public class RemoveStock extends JPanel implements ActionListener, Refreshable {
             }
         };
 
-        // 3. 하단 선택 행 테이블 모델 (재고명, 보유수량, 최저수량, 단위, 상태, 카테고리 수정 가능)
+        // 3. 하단 선택 행 테이블 모델 (재고명, 보유수량, 최저수량, 단위, 카테고리 수정 가능; 상태는 자동 계산)
         tableModel2 = new DefaultTableModel(columns, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
-                return column == 1 || column == 2 || column == 3 || column == 4 || column == 5 || column == 6;
+                return column == 1 || column == 2 || column == 3 || column == 4 || column == 6;
             }
         };
 
@@ -86,15 +87,14 @@ public class RemoveStock extends JPanel implements ActionListener, Refreshable {
         Set<String> categories = new LinkedHashSet<>();
         categories.add(ALL_OPTION);
 
-        for (int i = 1; i <= ts.stockCount(); i++) {
-            Object[] row = stockl.getTableRow(i);
+        for (String[] row : stockl.getAllTableRows()) {
             if (row != null && row.length >= 6) {
                 tableModel.addRow(row);
                 if (row[1] != null) {
-                    supplyNames.add(row[1].toString());
+                    supplyNames.add(row[1]);
                 }
-                if (row.length >= 7 && row[6] != null && !row[6].toString().isBlank()) {
-                    categories.add(row[6].toString());
+                if (row.length >= 7 && row[6] != null && !row[6].isBlank()) {
+                    categories.add(row[6]);
                 }
             }
         }
@@ -204,18 +204,38 @@ public class RemoveStock extends JPanel implements ActionListener, Refreshable {
         }
 
         try {
-            String itemName = String.valueOf(tableModel2.getValueAt(0, 1));
+            Object rawName = tableModel2.getValueAt(0, 1);
+            String itemName = (rawName == null) ? "" : rawName.toString().trim();
+
+            if (itemName.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "물품명을 입력하세요.");
+                return;
+            }
+            if (itemName.length() > 50) {
+                JOptionPane.showMessageDialog(this, "품목명은 50자 이하로 입력하세요.");
+                return;
+            }
 
             // [A] 특수문자 검증
-            if (Pattern.compile("[^가-힣a-zA-Z0-9\\s\\-]").matcher(itemName.trim()).find()) {
+            if (Pattern.compile("[^가-힣a-zA-Z0-9\\s\\-]").matcher(itemName).find()) {
                 JOptionPane.showMessageDialog(this, "품목명에 특수문자를 사용할 수 없습니다.");
                 return;
             }
 
-            // [B] 보유수량 및 최저수량 검증
+            for (String[] row : stockl.getAllTableRows()) {
+                if (row != null && row.length >= 2 && row[0] != null && row[1] != null) {
+                    int existingId = Integer.parseInt(row[0]);
+                    if (existingId != selectedStockId && row[1].trim().equalsIgnoreCase(itemName)) {
+                        JOptionPane.showMessageDialog(this, "이미 등록되어 있는 품목명입니다.");
+                        return;
+                    }
+                }
+            }
+
+            // [B] 보유수량 및 최저수량 검증 (보유수량 0 허용)
             int quantity = Integer.parseInt(String.valueOf(tableModel2.getValueAt(0, 2)).trim());
-            if (quantity <= 0) {
-                JOptionPane.showMessageDialog(this, "보유수량은 1 이상의 숫자를 입력하세요.");
+            if (quantity < 0) {
+                JOptionPane.showMessageDialog(this, "보유수량은 0 이상의 숫자를 입력하세요.");
                 return;
             }
             int safeStock = Integer.parseInt(String.valueOf(tableModel2.getValueAt(0, 3)).trim());
@@ -224,14 +244,36 @@ public class RemoveStock extends JPanel implements ActionListener, Refreshable {
                 return;
             }
 
-            String unit = String.valueOf(tableModel2.getValueAt(0, 4));
-            String category = String.valueOf(tableModel2.getValueAt(0, 6));
+            Object rawUnit = tableModel2.getValueAt(0, 4);
+            Object rawCat = tableModel2.getValueAt(0, 6);
+            String unit = (rawUnit == null) ? "" : rawUnit.toString().trim();
+            String category = (rawCat == null) ? "" : rawCat.toString().trim();
+            if (unit.isEmpty() || category.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "단위와 카테고리를 모두 입력하세요.");
+                return;
+            }
+            if (unit.length() > 10) {
+                JOptionPane.showMessageDialog(this, "단위는 10자 이하로 입력하세요.");
+                return;
+            }
+            if (category.length() > 20) {
+                JOptionPane.showMessageDialog(this, "카테고리는 20자 이하로 입력하세요.");
+                return;
+            }
 
             boolean updated = stockl.editStock(selectedStockId, itemName, category, quantity, safeStock, unit);
             if (updated) {
+                String newStatus = (quantity > safeStock) ? "정상" : "부족";
+                tableModel2.setValueAt(itemName, 0, 1);
+                tableModel2.setValueAt(String.valueOf(quantity), 0, 2);
+                tableModel2.setValueAt(String.valueOf(safeStock), 0, 3);
+                tableModel2.setValueAt(unit, 0, 4);
+                tableModel2.setValueAt(newStatus, 0, 5);
+                tableModel2.setValueAt(category, 0, 6);
                 for (int col = 0; col < tableModel2.getColumnCount(); col++) {
                     tableModel.setValueAt(tableModel2.getValueAt(0, col), currentSourceModelRow, col);
                 }
+                RefreshManager.refresh();
                 JOptionPane.showMessageDialog(this, "수정 사항이 DB에 반영되었습니다.");
             } else {
                 JOptionPane.showMessageDialog(this, "DB 수정에 실패했습니다.");
@@ -280,6 +322,7 @@ public class RemoveStock extends JPanel implements ActionListener, Refreshable {
             selectedStockId = null;
             currentSourceModelRow = -1;
             table.clearSelection();
+            RefreshManager.refresh();
             JOptionPane.showMessageDialog(this, "물품이 DB에서 제거되었습니다.");
         } else {
             JOptionPane.showMessageDialog(this, "DB 삭제에 실패했습니다.");
@@ -381,9 +424,12 @@ public class RemoveStock extends JPanel implements ActionListener, Refreshable {
                 + " | 단위: " + tableModel.getValueAt(modelRow, 4));
     }
 
-    // DB에서 최신 재고 데이터를 다시 불러와 테이블·콤보박스·선택 상태를 초기화한다
+    // DB에서 최신 재고 데이터를 다시 불러와 테이블·콤보박스·선택 상태를 초기화한다 (기존 필터 선택 유지)
     @Override
     public void refresh() {
+        String prevName = (String) nameComboBox.getSelectedItem();
+        String prevCat = (String) categoryComboBox.getSelectedItem();
+
         tableModel.setRowCount(0);
         tableModel2.setRowCount(0);
         selectedStockId = null;
@@ -394,13 +440,12 @@ public class RemoveStock extends JPanel implements ActionListener, Refreshable {
         LinkedHashSet<String> categories = new LinkedHashSet<>();
         categories.add(ALL_OPTION);
 
-        for (int i = 1; i <= ts.stockCount(); i++) {
-            Object[] row = stockl.getTableRow(i);
+        for (String[] row : stockl.getAllTableRows()) {
             if (row != null && row.length >= 6) {
                 tableModel.addRow(row);
-                if (row[1] != null) supplyNames.add(row[1].toString());
-                if (row.length >= 7 && row[6] != null && !row[6].toString().isBlank()) {
-                    categories.add(row[6].toString());
+                if (row[1] != null) supplyNames.add(row[1]);
+                if (row.length >= 7 && row[6] != null && !row[6].isBlank()) {
+                    categories.add(row[6]);
                 }
             }
         }
@@ -408,9 +453,13 @@ public class RemoveStock extends JPanel implements ActionListener, Refreshable {
         nameComboBox.setModel(new javax.swing.DefaultComboBoxModel<>(supplyNames.toArray(new String[0])));
         categoryComboBox.setModel(new javax.swing.DefaultComboBoxModel<>(categories.toArray(new String[0])));
 
-        if (table.getRowCount() > 0) {
-            table.setRowSelectionInterval(0, 0);
-            loadRowToBottomTable(0);
+        if (prevName != null && supplyNames.contains(prevName)) {
+            nameComboBox.setSelectedItem(prevName);
         }
+        if (prevCat != null && categories.contains(prevCat)) {
+            categoryComboBox.setSelectedItem(prevCat);
+        }
+
+        applyFilter();
     }
 }

@@ -1,8 +1,11 @@
 package view.stock;
 
 import java.awt.BorderLayout;
+import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -34,14 +37,27 @@ public class PopUp extends JDialog implements ActionListener {
     private final StockDeletePanel stockDeletePanel;
     private final RecipeRegisterPanel recipeRegisterPanel;
     private final RecipeDeletePanel recipeDeletePanel;
+    private final JTabbedPane tbp;
 
     // 발주 관련 팝업 다이얼로그를 초기화하고 지정한 탭을 선택한 상태로 구성한다
     PopUp(JFrame parent, String title, boolean mode, String msg, int initialTab) {
-        super(parent, title, mode);
+        this((Window) parent, title, mode, msg, initialTab);
+    }
+
+    PopUp(Window parent, String title, boolean mode, String msg, int initialTab) {
+        super(parent, title, mode ? ModalityType.APPLICATION_MODAL : ModalityType.MODELESS);
 
         setSize(900, 450);
+        setLocationRelativeTo(parent);
         setLayout(new BorderLayout());
         setBackground(cs.getBeige());
+        setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                cancelAndClose();
+            }
+        });
 
         restoreSavedItemsToCart();
 
@@ -50,12 +66,13 @@ public class PopUp extends JDialog implements ActionListener {
         recipeRegisterPanel = new RecipeRegisterPanel(ts);
         recipeDeletePanel = new RecipeDeletePanel();
 
-        JTabbedPane tbp = new JTabbedPane();
+        tbp = new JTabbedPane();
         tbp.addTab(ts.t8(),  stockRegisterPanel);   // 탭 0: 물품 장바구니 등록
         tbp.addTab(ts.t9(),  stockDeletePanel);      // 탭 1: 장바구니 물품 삭제
         tbp.addTab(ts.t10(), recipeRegisterPanel);   // 탭 2: 레시피 등록
         tbp.addTab(ts.t11(), recipeDeletePanel);     // 탭 3: 레시피 삭제
-        tbp.setSelectedIndex(initialTab);
+        int safeTab = (initialTab >= 0 && initialTab < tbp.getTabCount()) ? initialTab : 0;
+        tbp.setSelectedIndex(safeTab);
         tbp.addChangeListener(e -> {
             int idx = tbp.getSelectedIndex();
             if (idx == 2) {
@@ -95,13 +112,20 @@ public class PopUp extends JDialog implements ActionListener {
         }
     }
 
-    // 현재 CartState의 모든 항목을 정적 리스트에 저장한 뒤 다이얼로그를 닫는다
+    // 현재 CartState의 모든 항목을 정적 리스트에 저장하고 메인 화면을 갱신한 뒤 다이얼로그를 닫는다
     private void saveArraysAndClose() {
         savedFood = new ArrayList<>(cartState.getFood());
         savedCount = new ArrayList<>(cartState.getCount());
         savedG = new ArrayList<>(cartState.getG());
         savedCategory = new ArrayList<>(cartState.getCategory());
         savedlCount = new ArrayList<>(cartState.getLCount());
+        dispose();
+        RefreshManager.refresh();
+    }
+
+    // 저장하지 않고 취소/닫기 시 CartState를 이전 저장 상태로 복원한 뒤 다이얼로그를 닫는다
+    private void cancelAndClose() {
+        restoreSavedItemsToCart();
         dispose();
     }
 
@@ -149,13 +173,21 @@ public class PopUp extends JDialog implements ActionListener {
     public void actionPerformed(ActionEvent ae) {
         String s = ae.getActionCommand();
         if (s.equals(ts.t15())) {
-            dispose();
+            cancelAndClose();
         } else if (s.equals(ts.t16())) {
             saveArraysAndClose();
         } else if (s.equals(ts.t17())) {
-            stockRegisterPanel.clearInputs();
-            recipeRegisterPanel.resetPanel();
-            recipeDeletePanel.refreshList();
+            int idx = tbp.getSelectedIndex();
+            if (idx == 0) {
+                stockRegisterPanel.clearInputs();
+            } else if (idx == 1) {
+                StockCartState.clear();
+                stockDeletePanel.refreshList();
+            } else if (idx == 2) {
+                recipeRegisterPanel.resetPanel();
+            } else if (idx == 3) {
+                recipeDeletePanel.refreshList();
+            }
         }
     }
 }

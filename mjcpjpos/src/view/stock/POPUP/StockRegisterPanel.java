@@ -99,18 +99,22 @@ public class StockRegisterPanel extends JPanel implements ActionListener {
             return;
         }
 
-        // STOCK DB에 동일 품목명이 존재하는지 확인
         String trimmedName = itemName.trim();
-        for (int i = 1; i <= ts.stockCount(); i++) {
-            Object[] row = stockl.getTableRow(i);
+        if (trimmedName.length() > 50) {
+            JOptionPane.showMessageDialog(this, "품목명은 50자 이하로 입력하세요.");
+            return;
+        }
+
+        // STOCK DB에 동일 품목명이 존재하는지 확인 (결번 안전)
+        for (String[] row : stockl.getAllTableRows()) {
             if (row != null && row.length >= 2 && row[1] != null
-                    && row[1].toString().trim().equalsIgnoreCase(trimmedName)) {
+                    && row[1].trim().equalsIgnoreCase(trimmedName)) {
                 JOptionPane.showMessageDialog(this, "이미 등록되어 있는 물품입니다.! 물품 자동추가로 등록해주세요.!");
                 return;
             }
         }
 
-        if (cartState.isDuplicateFood(itemName)) {
+        if (cartState.isDuplicateFood(trimmedName)) {
             JOptionPane.showMessageDialog(this, "이미 등록되어 있는 물품입니다.! 물품 자동추가로 등록해주세요.!");
             return;
         }
@@ -135,7 +139,19 @@ public class StockRegisterPanel extends JPanel implements ActionListener {
 
         String unit = f3.getText() != null ? f3.getText().trim() : "";
         String itemCategory = f4.getText() != null ? f4.getText().trim() : "";
-        cartState.addItem(itemName, qty, unit, itemCategory, lc);
+        if (unit.isEmpty() || itemCategory.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "단위와 카테고리를 모두 입력하세요.");
+            return;
+        }
+        if (unit.length() > 10) {
+            JOptionPane.showMessageDialog(this, "단위는 10자 이하로 입력하세요.");
+            return;
+        }
+        if (itemCategory.length() > 20) {
+            JOptionPane.showMessageDialog(this, "카테고리는 20자 이하로 입력하세요.");
+            return;
+        }
+        cartState.addItem(trimmedName, qty, unit, itemCategory, lc);
 
         if (onCartChanged != null) {
             onCartChanged.run();
@@ -166,8 +182,7 @@ public class StockRegisterPanel extends JPanel implements ActionListener {
         int addedCount = 0;
         int skippedCount = 0;
 
-        for (int i = 1; i <= ts.stockCount(); i++) {
-            Object[] row = stockl.getTableRow(i);
+        for (String[] row : stockl.getAllTableRows()) {
             if (row == null || row.length < 6) {
                 continue;
             }
@@ -186,14 +201,13 @@ public class StockRegisterPanel extends JPanel implements ActionListener {
                 }
 
                 int orderQty = (int) Math.ceil(minQty * multiplier);
-                if (orderQty <= 0 && stockQty < minQty) {
+                if (orderQty <= 0 && stockQty <= minQty) {
                     orderQty = 1;
                 }
 
-
-                int lCount = (int) Math.ceil(minQty * multiplier);
-                if (lCount <= 0 && stockQty < minQty) {
-                	lCount = 1;
+                // 기존 품목의 안전재고(SAFE_STOCK) 기준은 유지한다
+                int lCount = (int) Math.round(minQty);
+                if (lCount <= 0 && stockQty <= minQty) {
                     lCount = 1;
                 }
 

@@ -13,6 +13,7 @@ import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
@@ -50,26 +51,30 @@ public class StockDeletePanel extends JPanel implements ActionListener {
         listPanel.setLayout(new BoxLayout(listPanel, BoxLayout.Y_AXIS));
         listPanel.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
 
-        List<String> food = cartState.getFood();
-        List<Integer> count = cartState.getCount();
-        List<String> g = cartState.getG();
+        List<String> food = StockCartState.getFood();
+        List<Integer> count = StockCartState.getCount();
+        List<String> g = StockCartState.getG();
 
-        for (int i = 0; i < food.size(); i++) {
-            JPanel rowPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
-            rowPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
-            rowPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+        if (food.isEmpty()) {
+            listPanel.add(new JLabel("장바구니에 등록된 발주 물품이 없습니다."));
+        } else {
+            for (int i = 0; i < food.size(); i++) {
+                JPanel rowPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
+                rowPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
+                rowPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
 
-            JRadioButton rbFood = new JRadioButton(food.get(i));
-            radioList.add(rbFood);
+                JRadioButton rbFood = new JRadioButton(food.get(i));
+                radioList.add(rbFood);
 
-            JLabel qtyLabel = new JLabel(String.valueOf(count.get(i)));
-            JLabel unitLabel = new JLabel(g.get(i));
+                JLabel qtyLabel = new JLabel(String.valueOf(count.get(i)));
+                JLabel unitLabel = new JLabel(g.get(i));
 
-            rowPanel.add(rbFood);
-            rowPanel.add(qtyLabel);
-            rowPanel.add(unitLabel);
+                rowPanel.add(rbFood);
+                rowPanel.add(qtyLabel);
+                rowPanel.add(unitLabel);
 
-            listPanel.add(rowPanel);
+                listPanel.add(rowPanel);
+            }
         }
 
         JScrollPane scrollPane = new JScrollPane(listPanel);
@@ -84,10 +89,16 @@ public class StockDeletePanel extends JPanel implements ActionListener {
     @Override
     public void actionPerformed(ActionEvent ae) {
         if (REMOVE_STOCK_CMD.equals(ae.getActionCommand())) {
+            boolean anySelected = false;
             for (int i = radioList.size() - 1; i >= 0; i--) {
                 if (radioList.get(i).isSelected()) {
                     cartState.removeAt(i);
+                    anySelected = true;
                 }
+            }
+            if (!anySelected) {
+                JOptionPane.showMessageDialog(this, "제거할 물품을 하나 이상 선택해 주세요.");
+                return;
             }
             refreshList();
         }

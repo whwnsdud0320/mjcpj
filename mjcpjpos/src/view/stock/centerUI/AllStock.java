@@ -59,15 +59,14 @@ public class AllStock extends JPanel implements Refreshable {
         Set<String> categories = new LinkedHashSet<>();
         categories.add(ALL_OPTION);
 
-        for (int i = 1; i <= ts.stockCount(); i++) {
-            Object[] row = stockl.getTableRow(i);
+        for (String[] row : stockl.getAllTableRows()) {
             if (row != null && row.length >= 6) {
                 tableModel.addRow(row);
                 if (row[1] != null) {
-                    supplyNames.add(row[1].toString());
+                    supplyNames.add(row[1]);
                 }
-                if (row.length >= 7 && row[6] != null && !row[6].toString().isBlank()) {
-                    categories.add(row[6].toString());
+                if (row.length >= 7 && row[6] != null && !row[6].isBlank()) {
+                    categories.add(row[6]);
                 }
             }
         }
@@ -108,6 +107,8 @@ public class AllStock extends JPanel implements Refreshable {
 
         if (table.getRowCount() > 0) {
             table.setRowSelectionInterval(0, 0);
+        } else {
+            chartPanel.clearStockData("조회된 품목 없음");
         }
     }
 
@@ -192,9 +193,12 @@ public class AllStock extends JPanel implements Refreshable {
         return chartPanel;
     }
 
-    // DB에서 최신 재고 데이터를 다시 불러와 테이블과 콤보박스를 갱신한다
+    // DB에서 최신 재고 데이터를 다시 불러와 테이블과 콤보박스를 갱신한다 (기존 필터 선택 유지)
     @Override
     public void refresh() {
+        String prevName = (String) nameComboBox.getSelectedItem();
+        String prevCat = (String) categoryComboBox.getSelectedItem();
+
         tableModel.setRowCount(0);
 
         LinkedHashSet<String> supplyNames = new LinkedHashSet<>();
@@ -202,19 +206,25 @@ public class AllStock extends JPanel implements Refreshable {
         LinkedHashSet<String> categories = new LinkedHashSet<>();
         categories.add(ALL_OPTION);
 
-        for (int i = 1; i <= ts.stockCount(); i++) {
-            Object[] row = stockl.getTableRow(i);
+        for (String[] row : stockl.getAllTableRows()) {
             if (row != null && row.length >= 6) {
                 tableModel.addRow(row);
-                if (row[1] != null) supplyNames.add(row[1].toString());
-                if (row.length >= 7 && row[6] != null && !row[6].toString().isBlank()) {
-                    categories.add(row[6].toString());
+                if (row[1] != null) supplyNames.add(row[1]);
+                if (row.length >= 7 && row[6] != null && !row[6].isBlank()) {
+                    categories.add(row[6]);
                 }
             }
         }
 
         nameComboBox.setModel(new javax.swing.DefaultComboBoxModel<>(supplyNames.toArray(new String[0])));
         categoryComboBox.setModel(new javax.swing.DefaultComboBoxModel<>(categories.toArray(new String[0])));
+
+        if (prevName != null && supplyNames.contains(prevName)) {
+            nameComboBox.setSelectedItem(prevName);
+        }
+        if (prevCat != null && categories.contains(prevCat)) {
+            categoryComboBox.setSelectedItem(prevCat);
+        }
 
         applyFilter();
     }

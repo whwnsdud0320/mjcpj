@@ -1,6 +1,9 @@
 package view.stock;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
 import db.CategoryDB;
 import db.MenuDB;
@@ -16,11 +19,12 @@ public class TextSettings {
 	public String t1 () { String s = "원자재 재고-발주"; return s;}
 	// 재고-발주 화면 상단 안내 문구를 반환한다
 	public String t2 () { String s = "안전재고 대비 잔여 수준을 확인하고 입고를 처리 합니다."; return s;}
-	// DB에서 조회한 전체 재고 품목명 배열을 반환한다
+	// DB에서 조회한 전체 재고 품목명 배열을 반환한다 (결번 안전)
 	public String[] t3 () {
-		String[] s = new  String[stock.stockCount()];
-		for ( int i =1; i<= s.length - 1; i++) {
-			s[i] = supplyName(i);
+		List<String[]> rows = stock.getAllStockRows();
+		String[] s = new String[rows.size()];
+		for (int i = 0; i < rows.size(); i++) {
+			s[i] = rows.get(i)[1];
 		}
 		return s;
 	}
@@ -85,33 +89,36 @@ public class TextSettings {
 	// 물품 개수 최소치 레이블 텍스트를 반환한다
 	public String t25 () { String s ="물품 개수 최소치"; return s;}
 
+	private int parseIntSafe(String s) {
+		if (s == null || s.isBlank()) {
+			return 0;
+		}
+		try {
+			return Integer.parseInt(s.trim());
+		} catch (NumberFormatException e) {
+			return 0;
+		}
+	}
+
 	// DB에서 i번째 재고의 STOCK_ID를 조회하여 정수로 반환한다
 	public int supplyId (int i) {
-		String s = stock.selectColumns(i, "STOCK_ID");
-		int n = Integer.parseInt(s);
-		return n;
+		return parseIntSafe(stock.selectColumns(i, "STOCK_ID"));
 	}
 	// DB에서 i번째 재고의 품목명(ITEM_NAME)을 조회하여 반환한다
 	public String supplyName (int i) {
-		String s = stock.selectColumns(i, "ITEM_NAME");
-		return s;
+		return stock.selectColumns(i, "ITEM_NAME");
 	}
 	// DB에서 i번째 재고의 단위(UNIT)를 조회하여 반환한다
 	public String unit (int i) {
-		String s = stock.selectColumns(i, "UNIT");
-		return s;
+		return stock.selectColumns(i, "UNIT");
 	}
 	// DB에서 i번째 재고의 현재 수량(QUANTITY)을 조회하여 정수로 반환한다
 	public int stockQty (int i) {
-		String s = stock.selectColumns(i, "QUANTITY");
-		int n = Integer.parseInt(s);
-		return n;
+		return parseIntSafe(stock.selectColumns(i, "QUANTITY"));
 	}
 	// DB에서 i번째 재고의 안전재고(SAFE_STOCK)를 조회하여 정수로 반환한다
 	public int minQty (int i) {
-		String s = stock.selectColumns(i, "SAFE_STOCK");
-		int n = Integer.parseInt(s);
-		return n;
+		return parseIntSafe(stock.selectColumns(i, "SAFE_STOCK"));
 	}
 	// i번째 재고의 현재 수량과 안전재고를 비교하여 정상 또는 부족 상태를 반환한다
 	public String status (int i) {
@@ -155,62 +162,36 @@ public class TextSettings {
 	}
 	// MENU_ID로 메뉴 테이블을 조회하여 해당 메뉴명을 반환한다
 	public String menuIdtomenuName (int i) {
-		String s1 = menu.selectColumns(i, "MENU_ID");
-		String s2 = menu.selectColumns(Integer.parseInt(s1), "MENU_NAME");
-		return s2;
+		return menu.selectColumns(i, "MENU_NAME");
 	}
-	// RECIPE 테이블에서 동일한 MENU_ID를 가진 레시피를 찾아 중복 없는 메뉴명 배열을 반환한다
+	// RECIPE 테이블에 등록된 중복 없는 메뉴명 배열을 반환한다
     public String[] RecipeMenuNameList () {
-    	int num = recipe.getRecipeTableSize();
-    	int count = 0;
-    	ArrayList<String> s = new ArrayList<>();
-
-    	for (int j =1; j <= num; j++) {
-    		for (int k = 1; k <= num; k++) {
-        		if((j != k) && (recipe.selectColumns(j, "MENU_ID") == recipe.selectColumns(k, "MENU_ID"))) {
-        			count ++;
-        			// STOCK_ID -> ITEM_NAME
-        			s.add(MenuIdtoMenu_Name(k));
-        	    	String[] s2 = s.toArray(new String[0]);
-        	    	return s2;
-        		}
-    		}
-    	}
-    	return null;
+    	List<String> names = recipe.getAllRecipeNames();
+    	return names.toArray(new String[0]);
     }
 
-	// RECIPE 테이블에서 동일한 STOCK_ID를 가진 레시피를 찾아 해당 단위(UNIT) 목록을 반환한다
+	// RECIPE 테이블의 메뉴(또는 재고)에서 사용하는 단위(UNIT) 목록을 반환한다
     public ArrayList<String> RecipeUnitList (int i) {
-    	int num = recipe.getRecipeTableSize();
-    	ArrayList<String> s = new ArrayList<>();
-
-    	for (int j =1; j <= num; j++) {
-    		for (int k = 1; k <= num; k++) {
-        		if((j != k) && (recipe.selectColumns(j, "STOCK_ID") == recipe.selectColumns(k, "STOCK_ID"))) {
-        			s.add(StockIdtoUnit(k));
-        		}
+    	Set<String> units = new LinkedHashSet<>();
+    	for (String[] row : recipe.getDownRecipeTableRow(i)) {
+    		if (row.length >= 4 && row[3] != null && !row[3].isBlank()) {
+    			units.add(row[3]);
     		}
     	}
-    	return s;
+    	return new ArrayList<>(units);
     }
 
     // MENU_ID를 받아 메뉴 테이블에서 해당 메뉴명을 조회하여 반환한다
     public String MenuIdtoMenu_Name (int i) {
-		String s1 = menu.selectColumns(i, "MENU_ID");
-		String s2 = menu.selectColumns(Integer.parseInt(s1), "MENU_NAME");
-		return s2;
+		return menu.selectColumns(i, "MENU_NAME");
     }
 	// STOCK_ID를 받아 재고 테이블에서 해당 품목명(ITEM_NAME)을 조회하여 반환한다
 	public String StockIdtoitenName (int i) {
-		String s1 = stock.selectColumns(i, "STOCK_ID");
-		String s2 = stock.selectColumns(Integer.parseInt(s1), "ITEM_NAME");
-		return s2;
+		return stock.selectColumns(i, "ITEM_NAME");
 	}
-	// STOCK_ID를 받아 메뉴 테이블에서 해당 단위(UNIT)를 조회하여 반환한다
+	// STOCK_ID를 받아 재고 테이블에서 해당 단위(UNIT)를 조회하여 반환한다
 	public String StockIdtoUnit (int i) {
-		String s1 = menu.selectColumns(i, "STOCK_ID");
-		String s2 = menu.selectColumns(Integer.parseInt(s1), "UNIT");
-		return s2;
+		return stock.selectColumns(i, "UNIT");
 	}
 
 	// 메인 POS 화면의 메뉴-카테고리 탭 버튼 텍스트를 반환한다

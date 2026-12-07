@@ -92,7 +92,7 @@ public class StockBarChartPanel extends JPanel {
         double safeMinQty = Math.max(0, minQty);
         String safeUnit = (unit != null) ? unit : "";
 
-        boolean isLow = safeStockQty < safeMinQty;
+        boolean isLow = safeStockQty <= safeMinQty;
         titleLabel.setText(safeName + "  |  상태: " + (isLow ? "부족 (발주 필요)" : "정상"));
 
         Color stockColor = isLow ? LOW_COLOR : NORMAL_COLOR;

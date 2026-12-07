@@ -19,6 +19,7 @@ import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
 
 import view.stock.RecipeLogic;
+import view.stock.RefreshManager;
 import view.stock.TextSettings;
 
 public class RecipeDeletePanel extends JPanel implements ActionListener {
@@ -117,6 +118,7 @@ public class RecipeDeletePanel extends JPanel implements ActionListener {
 
             boolean deleted = recipeLogic.deleteRecipes(selectedNames);
             if (deleted) {
+                RefreshManager.refresh();
                 JOptionPane.showMessageDialog(this, "선택한 레시피가 삭제되었습니다.");
                 loadFromDB();
             } else {

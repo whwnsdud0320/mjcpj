@@ -33,7 +33,7 @@ public class RecipeDB {
     }
 
     public String getStockNameFromStockId(int stokcId) {
-        String sql = "SELECT ITEM_NAME FROM MENU WHERE STOCK_ID = ?";
+        String sql = "SELECT ITEM_NAME FROM STOCK WHERE STOCK_ID = ?";
         String stock = null;
 
         try (Connection conn = con.getConnection();
@@ -42,7 +42,7 @@ public class RecipeDB {
             pstmt.setInt(1, stokcId);
             try (ResultSet rs = pstmt.executeQuery()) {
                 if (rs.next()) {
-                    stock = rs.getString("STOCK_ID");
+                    stock = rs.getString("ITEM_NAME");
                 }
             }
         } catch (Exception e) {
@@ -67,24 +67,6 @@ public class RecipeDB {
         }
 
         return count;
-    }
-
-    private int maxStockId() {
-        String sql = "SELECT COALESCE(MAX(RECIPE_ID), 0) FROM RECIPE";
-        int maxId = 0;
-
-        try (Connection conn = con.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql);
-             ResultSet rs = pstmt.executeQuery()) {
-
-            if (rs.next()) {
-                maxId = rs.getInt(1);
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-
-        return maxId;
     }
 
     public void loadRecipeData(int recipe_Id) {
@@ -115,7 +97,7 @@ public class RecipeDB {
     public int selectColumns(int i, String column) {
         loadRecipeData(i);
         if (Recipe_Id == 0 && !"RECIPE_ID".equals(column)) {
-            return (Integer) null;
+            return 0;
         }
         if ("RECIPE_ID".equals(column)) {
             return Recipe_Id;
@@ -127,7 +109,7 @@ public class RecipeDB {
             return Use_Amount;
         }
 
-        return (Integer) null;
+        return 0;
     }
 
     public ArrayList<String[]> getUpRecipeTableRow() {
@@ -211,26 +193,13 @@ public class RecipeDB {
         return -1;
     }
 
-    // 레시피 1건 저장 (레시피명, 재고명, 사용량)
+    // 레시피명(메뉴명)과 재고명, 사용량으로 RECIPE 테이블에 1건 저장한다
     public boolean insertRecipeItem(String recipeName, String ingredientName, int useAmount) {
-        int stockId = findStockIdByName(ingredientName);
-        if (stockId <= 0) {
-            System.out.println("STOCK 테이블에 없는 재고명입니다: " + ingredientName);
+        if (recipeName == null || recipeName.isBlank()) {
             return false;
         }
-
-        // RECIPE 테이블 컬럼이 (RECIPE_NAME, STOCK_ID, USE_AMOUNT) 구조인 경우
-        String sql = "INSERT INTO RECIPE (RECIPE_NAME, STOCK_ID, USE_AMOUNT) VALUES (?, ?, ?)";
-        try (Connection conn = con.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setString(1, recipeName.trim());
-            pstmt.setInt(2, stockId);
-            pstmt.setInt(3, useAmount);
-            return pstmt.executeUpdate() > 0;
-        } catch (Exception e) {
-            e.printStackTrace();
-            return false;
-        }
+        int menuId = findMenuIdByName(recipeName);
+        return insertRecipeItem(menuId, ingredientName, useAmount);
     }
  // 메뉴명(MENU.MENU)으로 MENU_ID 조회 (없으면 -1)
     public int findMenuIdByName(String menuName) {
@@ -249,7 +218,7 @@ public class RecipeDB {
         return -1;
     }
 
-    // CATEGORY_NAME으로 CATEGORY_ID 조회 (없으면 1 반환)
+    // CATEGORY_NAME으로 CATEGORY_ID 조회 (없으면 등록된 첫 번째 카테고리 ID 반환)
     private int findCategoryIdByName(String categoryName) {
         String sql = "SELECT CATEGORY_ID FROM CATEGORY WHERE CATEGORY_NAME = ? LIMIT 1";
         try (Connection conn = con.getConnection();
@@ -258,6 +227,12 @@ public class RecipeDB {
             try (ResultSet rs = pstmt.executeQuery()) {
                 if (rs.next()) {
                     return rs.getInt("CATEGORY_ID");
+                }
+            }
+            try (PreparedStatement fallback = conn.prepareStatement("SELECT CATEGORY_ID FROM CATEGORY ORDER BY CATEGORY_ID ASC LIMIT 1");
+                 ResultSet rs2 = fallback.executeQuery()) {
+                if (rs2.next()) {
+                    return rs2.getInt("CATEGORY_ID");
                 }
             }
         } catch (Exception e) {
@@ -297,6 +272,55 @@ public class RecipeDB {
             e.printStackTrace();
         }
         return -1;
+    }
+
+    // MENU_ID에 대한 여러 재료를 하나의 트랜잭션으로 저장하며, 한 건이라도 실패하면 전체 롤백한다
+    public boolean insertRecipeItems(int menuId, Map<String, Double> ingredientAmounts) {
+        if (menuId <= 0 || ingredientAmounts == null || ingredientAmounts.isEmpty()) {
+            return false;
+        }
+        String findStockSql = "SELECT STOCK_ID FROM STOCK WHERE ITEM_NAME = ? LIMIT 1";
+        String insertSql = "INSERT INTO RECIPE (MENU_ID, STOCK_ID, USE_AMOUNT) VALUES (?, ?, ?)";
+        try (Connection conn = con.getConnection()) {
+            conn.setAutoCommit(false);
+            try (PreparedStatement findStmt = conn.prepareStatement(findStockSql);
+                 PreparedStatement insertStmt = conn.prepareStatement(insertSql)) {
+                for (Map.Entry<String, Double> entry : ingredientAmounts.entrySet()) {
+                    String ingredientName = entry.getKey();
+                    double useAmount = entry.getValue();
+                    if (ingredientName == null || ingredientName.isBlank() || useAmount <= 0) {
+                        conn.rollback();
+                        return false;
+                    }
+                    int stockId = -1;
+                    findStmt.setString(1, ingredientName.trim());
+                    try (ResultSet rs = findStmt.executeQuery()) {
+                        if (rs.next()) {
+                            stockId = rs.getInt("STOCK_ID");
+                        }
+                    }
+                    if (stockId <= 0) {
+                        System.out.println("STOCK 테이블에 없는 재고명입니다: " + ingredientName);
+                        conn.rollback();
+                        return false;
+                    }
+                    insertStmt.setInt(1, menuId);
+                    insertStmt.setInt(2, stockId);
+                    insertStmt.setDouble(3, useAmount);
+                    insertStmt.executeUpdate();
+                }
+                conn.commit();
+                return true;
+            } catch (Exception e) {
+                conn.rollback();
+                throw e;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
+        }
     }
 
     // 레시피 1건 저장 (MENU_ID, STOCK_ID, USE_AMOUNT)

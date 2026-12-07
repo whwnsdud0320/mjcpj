@@ -4,6 +4,7 @@ import javax.swing.*;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 import shared.*;
+import view.stock.RefreshManager;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -66,6 +67,7 @@ public class AdminWin extends JFrame {
                 
                 if (selectedIndex == 0) {
                 } else if (selectedIndex == 1) {
+                    RefreshManager.refresh();
                 } else if (selectedIndex == 2) {
                 } else if (selectedIndex == 3) {
                 }
