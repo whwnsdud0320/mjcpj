@@ -256,24 +256,73 @@ public class StaffManageWin extends JPanel implements ActionListener{
 		}
 	}
 		void deleteStaff() {
-			int confirm = JOptionPane.showConfirmDialog(this, "선택한 직원을 삭제하시겠습니까?", "삭제 확인", JOptionPane.YES_NO_OPTION);
-			if (confirm != JOptionPane.YES_OPTION) return;
+	if (selectedStaffId == null || selectedStaffId.isBlank()) {
+		JOptionPane.showMessageDialog(this, "삭제할 직원을 먼저 선택해주세요.");
+		return;
+	}
 
-			String sql = "DELETE FROM STAFF WHERE STAFF_ID = ?";
-			try (Connection con = DBConnection.getConnection();
-				 PreparedStatement pstmt = con.prepareStatement(sql)) {
-				pstmt.setInt(1, Integer.parseInt(selectedStaffId));
-				pstmt.executeUpdate();
-				selectedStaffId = null;
-				rightRowData.clear();
-				rightModel.fireTableDataChanged();
-				rightBottom.setText("월 급여 합계 0원");
-				JOptionPane.showMessageDialog(this, "직원 삭제 완료");
-				loadstaff();
-			} catch (SQLException e) {
-				JOptionPane.showMessageDialog(this, "직원 삭제 실패: " + e.getMessage());
-			}
+	int confirm = JOptionPane.showConfirmDialog(
+		this,
+		"선택한 직원의 근태 기록과 직원 정보를 삭제하시겠습니까?",
+		"삭제 확인",
+		JOptionPane.YES_NO_OPTION
+	);
+	if (confirm != JOptionPane.YES_OPTION) return;
+
+	int staffId = Integer.parseInt(selectedStaffId);
+	String deleteAttendanceSql = "DELETE FROM ATTENDANCE WHERE STAFF_ID = ?";
+	String unlinkSellSql = "UPDATE SELL SET STAFF_ID = NULL WHERE STAFF_ID = ?";
+	String deleteStaffSql = "DELETE FROM STAFF WHERE STAFF_ID = ?";
+
+	Connection con = null;
+	try {
+		con = DBConnection.getConnection();
+		con.setAutoCommit(false);
+
+		// 1) 근태 기록 삭제 (SELL 이력이 있으면 STAFF_ID를 NULL로 해제하거나 별도 정책 적용)
+		try (PreparedStatement psAtt = con.prepareStatement(deleteAttendanceSql)) {
+			psAtt.setInt(1, staffId);
+			psAtt.executeUpdate();
 		}
+
+		try (PreparedStatement psSell = con.prepareStatement(unlinkSellSql)) {
+			psSell.setInt(1, staffId);
+			psSell.executeUpdate();
+		}
+
+		// 2) 직원 삭제
+		int deleted;
+		try (PreparedStatement psStaff = con.prepareStatement(deleteStaffSql)) {
+			psStaff.setInt(1, staffId);
+			deleted = psStaff.executeUpdate();
+		}
+
+		con.commit();
+
+		if (deleted > 0) {
+			selectedStaffId = null;
+			rightRowData.clear();
+			rightModel.fireTableDataChanged();
+			rightBottom.setText("월 급여 합계 0원");
+			JOptionPane.showMessageDialog(this, "직원 삭제 완료");
+			loadstaff();
+		} else {
+			JOptionPane.showMessageDialog(this, "삭제할 직원 데이터를 찾지 못했습니다.");
+		}
+	} catch (SQLException e) {
+		if (con != null) {
+			try { con.rollback(); } catch (SQLException ignored) {}
+		}
+		JOptionPane.showMessageDialog(this, "직원 삭제 실패: " + e.getMessage());
+	} finally {
+		if (con != null) {
+			try {
+				con.setAutoCommit(true);
+				con.close();
+			} catch (SQLException ignored) {}
+		}
+	}
+}
 		void editAttendance() {
 			int attRow = rightTable.getSelectedRow();
 			if (selectedStaffId == null || attRow == -1) {
